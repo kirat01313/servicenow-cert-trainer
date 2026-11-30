@@ -343,7 +343,7 @@ function startExam(opt){
     if(ids.length<60)mins=Math.max(1,Math.round(ids.length*1.5));
   }
   var now=Date.now();
-  S.exam={bank:bankSel(),at:now,ends:now+mins*60e3,q:shuffle(ids),a:{},m:{},i:0,t:{},vt:now,min:mins,label:opt&&opt.label||""};
+  S.exam={bank:opt&&opt.rev?"r":bankSel(),at:now,ends:now+mins*60e3,q:shuffle(ids),a:{},m:{},i:0,t:{},vt:now,min:mins,label:opt&&opt.label||""};
   ui.examConfirm=false; ui.examGrid=false; ui.resultAt=null;
   if(S.pomo.running&&S.pomo.mode==="focus"){pomoPause();toast(TL("O Pomodoro ficou em pausa: o exame real são 90 minutos seguidos.","The Pomodoro has been paused: the real exam is 90 minutes in one go."));}
   saveLocal();
@@ -1479,6 +1479,26 @@ function vGlobal(){
 
 /* ---------------- conta, privacidade e notas de atualização (versão online) ---------------- */
 var NEWS=[
+  {d:"2026-11-30",t:["O que mais tens de rever, e sessões sem limite de 60","What you most need to review, and no more 60-question limit"],pt:[
+    "O que muda: em Montar sessão há um separador novo, «O que mais tens de rever». A app escolhe as questões por ti e mostra os assuntos por ordem de urgência, com o motivo de cada um. Escolhes quantas questões queres e se fazes em treino ou cronometrado.",
+    "Porquê: treinar tudo por igual gasta tempo no que já sabes. Este separador junta três coisas que até aqui vias separadas: o que mais sai no exame, quantas questões o banco tem de cada assunto e onde tu falhas.",
+    "Como escolhe os assuntos: prioridade = perguntas esperadas na prova × o teu erro. As perguntas esperadas vêm do peso do domínio no blueprint (D5 vale 30%, por exemplo) repartido pelas questões que o banco tem desse domínio. As questões foram arrumadas em 22 assuntos (Service Catalog, Import Sets, ACL, CMDB…). Essa arrumação foi feita por nós, não é oficial.",
+    "Como mede o teu erro: metade é o da primeira vez que viste cada questão, metade é o das respostas dos teus últimos 5 dias de estudo. A primeira tentativa conta porque, no exame, as perguntas podem vir escritas de outra forma e a memória do banco não chega. As questões que ainda não viste contam com o teu erro médio à primeira.",
+    "Como escolhe as questões: primeiro as que estão erradas agora, com os erros confiantes à frente, até 40% da sessão. O resto é repartido pelos assuntos mais urgentes, começando pelas que mais falhaste, acertaste por palpite ou nunca viste. As que acertaste nas últimas 20 horas ficam para o fim.",
+    "Exemplo: um assunto com 4 perguntas esperadas e 30% de erro (1,2) fica à frente de um com 2 perguntas e 40% de erro (0,8).",
+    "Com poucas respostas a ordem segue sobretudo o peso no exame, e vai-se adaptando a ti.",
+    "Cronometrado neste separador: fica no histórico dos simulados, mas não conta para o índice nem para o ranking, porque é feito só com as tuas questões mais fracas.",
+    "Sem limite de 60: em Montar sessão podes escolher qualquer número, até todas as questões disponíveis. O botão «Todas» mostra quantas há com os filtros que escolheste, por isso já dá para fazer um módulo inteiro de uma vez."],
+    en:[
+    "What changes: Build a session has a new tab, «What you most need to review». The app picks the questions for you and shows the topics in order of urgency, with the reason for each. You choose how many questions you want and whether to do them as practice or timed.",
+    "Why: practising everything equally spends time on what you already know. This tab joins three things you used to see separately: what comes up most in the exam, how many questions the bank has on each topic, and where you fail.",
+    "How it picks the topics: priority = expected exam questions × your error. Expected questions come from the domain’s blueprint weight (D5 is 30%, for example) split over the questions the bank has for that domain. Questions were sorted into 22 topics (Service Catalog, Import Sets, ACL, CMDB…). We did that sorting; it isn’t official.",
+    "How it measures your error: half is the first time you saw each question, half is your answers from your last 5 days of study. The first attempt counts because the exam may word questions differently and remembering the bank isn’t enough. Questions you haven’t seen count with your average first-attempt error.",
+    "How it picks the questions: first the ones that are wrong right now, confident mistakes at the front, up to 40% of the session. The rest is split over the most urgent topics, starting with the ones you missed most, got right by guessing or never saw. The ones you got right in the last 20 hours are left for last.",
+    "Example: a topic with 4 expected questions and 30% error (1.2) comes before one with 2 questions and 40% error (0.8).",
+    "With few answers the order mostly follows the exam weight, and it adapts to you as you go.",
+    "Timed in this tab: it goes into the practice exam history but doesn’t count towards the index or the ranking, because it only uses your weakest questions.",
+    "No 60 limit: in Build a session you can choose any number, up to every available question. The «All» button shows how many there are with the filters you chose, so you can now do a whole module in one go."]},
   {d:"2026-11-26",t:["Banco ExamBase e escolha do banco de questões","ExamBase bank and question bank choice"],pt:[
     "O que muda: passa a haver dois bancos de questões. Deloitte é o banco do curso. ExamBase são 36 questões extra de um site público de prática (exambase.com) que não estavam no nosso banco. Em Treino, Montar sessão (incluindo a morte súbita) e Simulado escolhes Deloitte, ExamBase ou Ambos. Cada questão mostra uma etiqueta com o banco de onde vem.",
     "De onde vieram: o Rui reparou que o site tinha as mesmas perguntas que nós e fez uma folha com 47 questões, novas ou com respostas diferentes. O Vitor reviu as respostas e testou algumas na instância. Depois cruzámos o site diretamente: 330 das 408 questões foram comparadas uma a uma com o nosso banco, pelo texto da pergunta e das opções.",
@@ -1572,18 +1592,145 @@ function vNovidades(){
     '<div class="stack acct-page">'+NEWS.map(function(n){return '<section class="panel">'+newsHTML(n)+"</section>";}).join("")+"</div>";
 }
 
+/* ---------------- o que mais tens de rever ---------------- */
+/* assunto de cada questão (só ids), para dizer o que rever. Uma questão sem assunto cai no tema do blueprint. */
+var TOPICS=[
+  ["cat","Service Catalog","Service Catalog","1 4 7 9 12 15 19 28 43 44 47 49 51 57 95 111 114 156 168 180 193 197 218 223 239 293 295 303 315 353 354 366 422 428 441"],
+  ["pol","Policies e scripts","Policies and scripts","11 25 26 80 98 106 130 149 150 175 221 222 227 229 237 261 264 271 275 282 291 292 317 334 335 357 363 364 365 396 415 437 440 1005 1014 1032"],
+  ["imp","Import Sets","Import Sets","2 22 45 46 77 78 101 120 134 142 151 166 179 190 205 215 226 228 272 274 313 321 322 324 327 333 342 392 408"],
+  ["tab","Tabelas e estrutura","Tables and structure","27 33 34 38 41 52 72 73 74 75 94 116 126 128 146 169 170 183 216 230 231 240 250 254 255 258 260 269 277 290 296 330 340 345 395 405 434 1008 1011 1034"],
+  ["lst","Listas","Lists","20 24 48 56 62 64 112 121 123 152 155 157 201 204 213 214 220 236 241 266 284 287 288 294 307 336 400 418 420 433 1003 1006 1019"],
+  ["frm","Formulários","Forms","31 39 65 91 138 145 147 185 206 217 257 281 309 319 328 331 332 351 355 356 361 367 368 393 404 410 424 432 1013 1018 1020 1023 1026 1031 1033"],
+  ["kb","Knowledge","Knowledge","6 54 102 124 129 154 174 184 186 191 225 242 247 262 265 286 316 346 384 385 397 417 425 430 1001"],
+  ["acl","ACL (Access Control)","ACL (Access Control)","13 60 76 85 108 113 159 181 192 208 251 273 305 329 344 359 383 387 391 394 406 421 438 1036"],
+  ["usr","Users, groups e roles","Users, groups and roles","14 42 59 66 67 70 148 158 167 171 199 203 232 235 244 246 248 289 298 306 310 427 429 1021"],
+  ["flw","Flow Designer","Flow Designer","18 83 88 105 117 127 135 140 144 162 164 202 207 245 263 278 283 338 390 398 403 411 413"],
+  ["cmdb","CMDB e CSDM","CMDB and CSDM","21 23 30 79 86 92 110 133 160 182 187 198 219 233 259 268 311 318 320 339 386 401 407 1017"],
+  ["upd","Update Sets","Update Sets","17 35 50 81 82 90 96 107 119 188 243 299 314 343 349 362"],
+  ["prs","Impersonate e High Security","Impersonation and High Security","10 37 104 153 163 189 256 276 285 297 337 341 347 350 399 414 1012 1035"],
+  ["rep","Reports e Performance Analytics","Reports and Performance Analytics","3 100 161 177 200 210 249 270 280 300 304 381 388 435 1015 1022 1029"],
+  ["tsk","Tasks e My Groups Work","Tasks and My Groups Work","58 87 99 176 196 224 279 323 402 423 436 439 1009 1016"],
+  ["ntf","Notificações e eventos","Notifications and events","40 68 71 139 172 194 267 348 379 382 416 1004"],
+  ["nav","Navigator e Favorites","Navigator and Favorites","8 16 32 61 63 97 211 238 312 358 1010"],
+  ["brd","Branding, preferências e ajuda","Branding, preferences and help","36 103 132 178 209 252 253 326 389 419"],
+  ["sec","Security Center e responsabilidade","Security Center and responsibility","369 370 371 372 373 374 375 376 377 1024 1025 1027 1028 1030"],
+  ["va","Virtual Agent e Predictive Intelligence","Virtual Agent and Predictive Intelligence","55 143 173 301 308 325 380 412 431"],
+  ["scp","Application scope e plugins","Application scope and plugins","84 93 212 352 360 409 426"],
+  ["oth","Outros temas","Other topics","53 69 89 122 131 165 195 302 378 1002 1007"]
+];
+var TOPIC_OF={}, TOPIC_N={};
+TOPICS.forEach(function(t){TOPIC_N[t[0]]=t;t[3].split(" ").forEach(function(id){TOPIC_OF[id]=t[0];});});
+function topicOf(q){return TOPIC_OF[q.id]||"~"+q.sub;}
+function topicName(k){var t=TOPIC_N[k];return t?TL(t[1],t[2]):k.slice(1);}
+var REV_DAYS=5, REV_SHARE=.6, REV_MIN=5, REV_WRONG=.4;
+/* prioridade de cada assunto = perguntas esperadas na prova × erro provável da pessoa.
+   perguntas esperadas: peso do domínio no blueprint a dividir pelas questões que o banco tem desse domínio.
+   erro provável: metade na 1.ª tentativa, metade nas respostas recentes; as questões por ver contam com o erro médio à primeira. */
+function revCalc(){
+  var base=examPool(), dl=pool(false), nd={}, exq={}, by={}, T={}, L=logAll(), last=L.length?L[L.length-1][0]:Date.now(), from=last-REV_DAYS*DAY, fo=0, fn=0, answered=0;
+  /* as perguntas esperadas saem sempre do banco Deloitte, mesmo quando se treina outro banco */
+  dl.forEach(function(q){nd[q.d]=(nd[q.d]||0)+1;});
+  dl.forEach(function(q){var k=topicOf(q);exq[k]=(exq[k]||0)+60*W[q.d]/100/nd[q.d];});
+  L.forEach(function(e){(by[e[1]]=by[e[1]]||[]).push(e);});
+  base.forEach(function(q){
+    var k=topicOf(q), o=T[k]||(T[k]={k:k,n:0,ex:exq[k]||.3,seen:0,fo:0,fn:0,ro:0,rn:0,wrong:0,old:[],qs:[]}), r=rec(q.id);
+    o.n++; o.qs.push(q);
+    if(!r||!r.n)return;
+    o.seen++; answered+=r.n; if(!r.l)o.wrong++;
+    if(r.h&&r.h.length===r.n){o.fn++;fn++;if(r.h.charAt(0)==="1"){o.fo++;fo++;}}
+    (by[q.id]||[]).forEach(function(e){if(e[0]>=from){o.rn++;if(e[2])o.ro++;}else o.old.push(e);});
+    if(!by[q.id])o.old.push([r.t||0,q.id,r.l?1:0]);
+  });
+  var uErr=clamp(1-(fo+2.8)/(fn+4),.1,.7), list=Object.keys(T).map(function(k){
+    var o=T[k];
+    if(o.rn<5)o.old.sort(function(a,b){return b[0]-a[0];}).slice(0,10-o.rn).forEach(function(e){o.rn++;if(e[2])o.ro++;});
+    var f=(o.fn-o.fo+uErr*2)/(o.fn+2), c=(o.rn-o.ro+.5)/(o.rn+2), s=(f+c)/2;
+    o.err=(o.seen*s+(o.n-o.seen)*Math.max(uErr,s))/o.n; o.score=o.ex*o.err; return o;
+  }).sort(function(a,b){return b.score-a.score;});
+  var tot=list.reduce(function(s,o){return s+o.score;},0), acc=0, top=[];
+  list.forEach(function(o){if(top.length<REV_MIN||acc<tot*REV_SHARE){top.push(o);acc+=o.score;}});
+  return {list:list,top:top,answered:answered,base:base};
+}
+function revNeed(q){
+  var r=rec(q.id), now=Date.now(), s;
+  if(!r||!r.n)return 55+Math.random()*4;
+  var h=r.h||"", w3=(h.slice(-3).match(/0/g)||[]).length, w=(h.match(/0/g)||[]).length;
+  s=(r.hcOpen?100:!r.l?85:r.c==="p"?60:10)+w3*18+(w-w3)*6+(r.n-(r.k||0)>=2?10:0)+(5-(r.b||1))*2;
+  if(r.l&&r.t>now-20*36e5)s-=45;
+  return s+Math.random()*4;
+}
+function revPool(c){
+  var top={};c.top.forEach(function(o){top[o.k]=1;});
+  return c.base.filter(function(q){var r=rec(q.id);return top[topicOf(q)]||(r&&r.n&&!r.l);});
+}
+function revPick(c,n){
+  var P=revPool(c), sc={}, taken={}, out=[], has={}, by={}, need={};
+  n=Math.min(n,P.length);
+  c.list.forEach(function(o){sc[o.k]=o.score;});
+  P.forEach(function(q){need[q.id]=revNeed(q);});
+  function add(q){out.push(q.id);has[q.id]=1;var k=topicOf(q);taken[k]=(taken[k]||0)+1;}
+  /* 1.º as que estão erradas agora (erros confiantes à frente), até 40% da sessão */
+  P.filter(function(q){var r=rec(q.id);return r&&r.n&&!r.l;}).sort(function(a,b){return (rec(b.id).hcOpen?1:0)-(rec(a.id).hcOpen?1:0)||sc[topicOf(b)]-sc[topicOf(a)]||need[b.id]-need[a.id];}).slice(0,Math.max(1,Math.round(n*REV_WRONG))).forEach(function(q){if(out.length<n)add(q);});
+  /* 2.º o resto, repartido pelos assuntos prioritários na proporção da prioridade */
+  var tot=c.top.reduce(function(s,o){return s+o.score;},0)||1;
+  c.top.forEach(function(o){by[o.k]=o.qs.filter(function(q){return !has[q.id];}).sort(function(a,b){return need[a.id]-need[b.id];});});
+  while(out.length<n){
+    var best=null,bv=-1e9;
+    c.top.forEach(function(o){if(!by[o.k].length)return;var v=o.score/tot*n-(taken[o.k]||0);if(v>bv){bv=v;best=o;}});
+    if(!best)break;
+    add(by[best.k].pop());
+  }
+  if(out.length<n)P.filter(function(q){return !has[q.id];}).slice(0,n-out.length).forEach(add);
+  return {ids:out,taken:taken};
+}
+function revRows(c,pk){
+  var rows=c.list.filter(function(o){return pk.taken[o.k];}), mx=c.list[0]?c.list[0].score:1;
+  return '<ol class="revl">'+rows.map(function(o){
+    var e=Math.round(o.ex), bits=[(e<1?TL("menos de 1 pergunta","less than 1 question"):"~"+e+(e===1?TL(" pergunta"," question"):TL(" perguntas"," questions")))+TL(" na prova"," in the exam")];
+    if(o.fn)bits.push(pct(o.fo,o.fn)+TL("% à primeira","% first time"));
+    if(o.rn)bits.push(o.ro+"/"+o.rn+TL(" nas respostas recentes"," in recent answers"));
+    if(o.wrong)bits.push(o.wrong+(o.wrong===1?TL(" errada agora"," wrong now"):TL(" erradas agora"," wrong now")));
+    if(o.n-o.seen)bits.push((o.n-o.seen)+TL(" por ver"," not seen"));
+    return '<li><div class="rv-h"><span class="rv-n">'+esc(topicName(o.k))+'</span><span class="pill">'+pk.taken[o.k]+TL(" nesta sessão"," in this session")+'</span></div><div class="bar" aria-hidden="true"><i class="b-m" style="width:'+Math.max(3,Math.round(100*o.score/mx))+'%"></i></div><small>'+bits.join(" · ")+"</small></li>";
+  }).join("")+"</ol>";
+}
+function revHelp(){return TL("A app ordena os assuntos por: perguntas esperadas na prova × o teu erro. As perguntas esperadas vêm do peso do domínio no blueprint e de quantas questões o banco tem desse assunto. O teu erro é metade o da primeira tentativa e metade o das respostas dos teus últimos 5 dias de estudo; as questões que ainda não viste contam com o teu erro médio à primeira. Entram os assuntos que somam 60% da prioridade. Na sessão vêm primeiro as questões que estão erradas agora (erros confiantes à frente, até 40%), e o resto é repartido pelos assuntos, começando pelas que mais falhaste, acertaste por palpite ou nunca viste.",
+  "The app ranks topics by: expected exam questions × your error. Expected questions come from the domain’s blueprint weight and how many questions the bank has on that topic. Your error is half your first attempts and half your answers from your last 5 days of study; questions you haven’t seen count with your average first-attempt error. Topics adding up to 60% of the priority go in. The session starts with the questions that are wrong right now (confident mistakes first, up to 40%), and the rest is split across the topics, starting with the ones you missed most, got right by guessing or never saw.");}
+
 /* ---------------- montar sessão ---------------- */
-function mkState(){return ui.mk||(ui.mk={d:"",s:"",m:"",st:"all",n:20,fmt:"t"});}
+function mkState(){return ui.mk||(ui.mk={d:"",s:"",m:"",st:"all",n:20,fmt:"t",tab:"c",rn:30,rf:"t"});}
+function mkAvail(){return mkState().tab==="r"?revPool(revCalc()).length:mkList().length;}
+/* número de questões: de 1 até todas as disponíveis */
+function mkSizeHTML(av){
+  var m=mkState(), want=m.tab==="r"?m.rn:m.n, n=Math.min(want,av);
+  function b(v,l){return '<button type="button" class="btn" data-act="mksz" data-v="'+v+'" aria-pressed="'+(v>=av?want>=av:n===v)+'">'+l+"</button>";}
+  return '<div class="field"><span>'+TL("Número de questões","Number of questions")+'</span><div class="range"><input type="range" id="mkN" min="1" max="'+Math.max(1,av)+'" step="1" value="'+Math.max(1,n)+'" data-act="mkn" aria-label="'+TL("Número de questões","Number of questions")+'"'+(av?"":" disabled")+'><output id="mkNo" for="mkN">'+n+'</output></div><div class="row mk-sz" id="mkSz">'+[20,40,60].filter(function(v){return v<av;}).map(function(v){return b(v,v);}).join("")+(av?b(9999,TL("Todas","All")+" ("+av+")"):"")+"</div></div>";
+}
 function mkList(){var m=mkState(),e=eod();if(m.fmt==="d")return pool();return pool().filter(function(q){if(m.d&&String(q.d)!==m.d)return false;if(m.s&&q.sub!==m.s)return false;if(m.m&&modOf(q)!==m.m)return false;var r=rec(q.id);
   if(m.st==="new")return !r||!r.n;if(m.st==="wrong")return r&&r.n&&!r.l;if(m.st==="due")return r&&r.n&&r.due<=e;if(m.st==="guess")return r&&r.n&&r.c==="p";if(m.st==="seen")return r&&r.n;return true;});}
 function mkSummary(){
-  var m=mkState(),av=mkList().length,n=m.fmt==="d"?av:Math.min(m.n,av),ref=n*90000,am=avgMs(200);
+  var m=mkState(),rv=m.tab==="r",av=mkAvail(),fmt=rv?m.rf:m.fmt,n=fmt==="d"?av:Math.min(rv?m.rn:m.n,av),ref=n*90000,am=avgMs(200);
   return TL('<p class="lbl">Resumo</p><div><div class="big">','<p class="lbl">Summary</p><div><div class="big">')+n+TL('</div><span class="small muted">questões de ','</div><span class="small muted">questions out of ')+av+TL(" disponíveis</span></div><dl>"," available</span></div><dl>")+
     TL("<dt>Tempo de referência (1:30 por questão, como no exame)</dt><dd>","<dt>Reference time (1:30 per question, as in the exam)</dt><dd>")+mmss(ref)+"</dd>"+
     TL("<dt>Com o teu ritmo atual","<dt>At your current pace")+(am?" ("+mmss(am)+"/q)":"")+"</dt><dd>"+(am?mmss(am*n):"—")+"</dd>"+
-    TL("<dt>Formato</dt><dd>","<dt>Format</dt><dd>")+(m.fmt==="x"?TL("Cronometrado","Timed"):m.fmt==="d"?TL("Morte súbita","Sudden death"):TL("Treino","Practice"))+"</dd></dl>"+
-    '<p class="small faint" style="margin:0">'+(m.fmt==="d"?TL("Todas as questões do banco, por ordem aleatória, com a resposta a seguir a cada uma. Ao ","Every question in the bank, in random order, with the answer after each one. At mistake ")+DEATH_MAX+TL(".º erro o desafio acaba na hora.",", the challenge ends on the spot."):m.fmt==="x"?TL("Sem respostas até ao fim e com o relógio a contar ","No answers until the end and the clock counting ")+mmss(ref)+TL(". Fica no histórico dos simulados.",". It goes into the practice exam history."):TL("Vês a resposta e a explicação a seguir a cada questão.","You see the answer and the explanation after each question."))+"</p>"+
+    TL("<dt>Formato</dt><dd>","<dt>Format</dt><dd>")+(fmt==="x"?TL("Cronometrado","Timed"):fmt==="d"?TL("Morte súbita","Sudden death"):TL("Treino","Practice"))+"</dd></dl>"+
+    '<p class="small faint" style="margin:0">'+(fmt==="d"?TL("Todas as questões do banco, por ordem aleatória, com a resposta a seguir a cada uma. Ao ","Every question in the bank, in random order, with the answer after each one. At mistake ")+DEATH_MAX+TL(".º erro o desafio acaba na hora.",", the challenge ends on the spot."):fmt==="x"?TL("Sem respostas até ao fim e com o relógio a contar ","No answers until the end and the clock counting ")+mmss(ref)+(rv?TL(". Fica no histórico dos simulados, mas não conta para o índice nem para o ranking, porque são as tuas questões mais fracas.",". It goes into the practice exam history but doesn’t count towards the index or the ranking, because these are your weakest questions."):TL(". Fica no histórico dos simulados.",". It goes into the practice exam history.")):TL("Vês a resposta e a explicação a seguir a cada questão.","You see the answer and the explanation after each question."))+"</p>"+
     '<button class="btn primary big" data-act="mkgo"'+(n?"":" disabled")+TL(">Começar</button>",">Start</button>");
+}
+function mkTabs(){
+  var m=mkState();function t(v,l){return '<button data-act="mktab" data-v="'+v+'" aria-pressed="'+(m.tab===v)+'">'+l+"</button>";}
+  return '<div class="seg mktabs" role="group" aria-label="'+TL("Tipo de sessão","Session type")+'">'+t("c",TL("À medida","Custom"))+t("r",TL("O que mais tens de rever","What you most need to review"))+"</div>";
+}
+function vMontarRev(){
+  var m=mkState(), c=revCalc(), av=revPool(c).length, pk=revPick(c,Math.min(m.rn,av));
+  function f(v,l){return '<button data-act="mkrf" data-v="'+v+'" aria-pressed="'+(m.rf===v)+'">'+l+"</button>";}
+  return '<section class="panel"><p class="muted" style="margin:0 0 16px">'+TL("A app escolhe as questões por ti: os assuntos em que mais falhas, com mais peso no exame e com mais questões no banco.","The app picks the questions for you: the topics you miss most, with the most exam weight and the most questions in the bank.")+info(revHelp())+"</p>"+
+    (c.answered<40?'<p class="mk-death" style="margin:0 0 16px">'+TL("Ainda tens poucas respostas. Por agora a ordem segue sobretudo o peso no exame; fica mais tua à medida que respondes.","You still have few answers. For now the order mostly follows the exam weight; it becomes more yours as you answer.")+"</p>":"")+
+    bankFieldHTML("mk")+
+    '<div class="field"><span>'+TL("Formato","Format")+'</span><div class="seg fmtseg two" role="group" aria-label="'+TL("Formato","Format")+'">'+f("t",TL("Treino com respostas","Practice with answers"))+f("x",TL("Cronometrado, tipo exame","Timed, exam-style"))+"</div></div>"+
+    mkSizeHTML(av)+
+    '<div class="field" style="margin:0"><span>'+TL("Assuntos desta sessão, do mais ao menos urgente","Topics in this session, most to least urgent")+'</span><div id="mkRows">'+revRows(c,pk)+"</div></div></section>"+
+    '<section class="panel sum" id="mkSum">'+mkSummary()+"</section></div>";
 }
 function vMontar(){
   var m=mkState();
@@ -1591,19 +1738,25 @@ function vMontar(){
   var mopts=TL('<option value="">Qualquer módulo</option>','<option value="">Any module</option>')+mods().map(function(x){return '<option value="'+esc(x)+'"'+(m.m===x?" selected":"")+">"+esc(modName(x))+"</option>";}).join("");
   var st=[["all",TL("Todas","All")],["new",TL("Só novas","New only")],["wrong",TL("Só as que errei","Only the ones I got wrong")],["due",TL("Só revisões de hoje","Only today’s reviews")],["guess",TL("Só as que acertei por palpite","Only the ones I got right by guessing")],["seen",TL("Só as já vistas","Only the ones already seen")]].map(function(x){return '<option value="'+x[0]+'"'+(m.st===x[0]?" selected":"")+">"+x[1]+"</option>";}).join("");
   var dsc=m.d&&T&&T.domains[m.d]?'<p class="small muted" style="margin:-6px 0 16px">'+esc(T.domains[m.d].o)+"</p>":"";
-  return TL('<div class="vh"><div><h1>Montar sessão</h1><p>Escolhe o que estudar, quantas questões e o formato. O tempo de referência segue o ritmo do exame real.</p></div></div><div class="build">','<div class="vh"><div><h1>Build a session</h1><p>Choose what to study, how many questions and the format. The reference time follows the real exam’s pace.</p></div></div><div class="build">')+
-    '<section class="panel">'+bankFieldHTML("mk")+
+  return TL('<div class="vh"><div><h1>Montar sessão</h1><p>Escolhe o que estudar, quantas questões e o formato. O tempo de referência segue o ritmo do exame real.</p></div></div><div class="build">','<div class="vh"><div><h1>Build a session</h1><p>Choose what to study, how many questions and the format. The reference time follows the real exam’s pace.</p></div></div><div class="build">').replace('<div class="build">',mkTabs()+'<div class="build">')+
+    (m.tab==="r"?vMontarRev():'<section class="panel">'+bankFieldHTML("mk")+
     TL('<div class="field"><span>Formato</span><div class="seg fmtseg" role="group" aria-label="Formato"><button data-act="mkfmt" data-v="t" aria-pressed="','<div class="field"><span>Format</span><div class="seg fmtseg" role="group" aria-label="Format"><button data-act="mkfmt" data-v="t" aria-pressed="')+(m.fmt==="t")+TL('">Treino com respostas</button><button data-act="mkfmt" data-v="x" aria-pressed="','">Practice with answers</button><button data-act="mkfmt" data-v="x" aria-pressed="')+(m.fmt==="x")+TL('">Cronometrado, tipo exame</button>','">Timed, exam-style</button>')+'<button data-act="mkfmt" data-v="d" aria-pressed="'+(m.fmt==="d")+'">'+TL("Morte súbita","Sudden death")+"</button></div></div>"+
     (m.fmt==="d"?'<p class="mk-death">'+TL("Na morte súbita entram todas as ","Sudden death uses all ")+pool().length+TL(" questões do banco, por ordem aleatória, sem filtros. O desafio só acaba quando chegares ao fim do banco ou ao "," questions in the bank, in random order, with no filters. The challenge only ends when you reach the end of the bank or at mistake ")+DEATH_MAX+TL(".º erro.",".")+"</p>":(
     TL('<label class="field" for="mkD"><span>Domínio do blueprint</span><select id="mkD" data-act="mk" data-k="d">','<label class="field" for="mkD"><span>Blueprint domain</span><select id="mkD" data-act="mk" data-k="d">')+dopts+"</select></label>"+dsc+
     TL('<label class="field" for="mkS"><span>Tema</span><select id="mkS" data-act="mk" data-k="s"','<label class="field" for="mkS"><span>Topic</span><select id="mkS" data-act="mk" data-k="s"')+(m.d?"":" disabled")+">"+subOptions(m.d,m.s)+'</select><small>'+(m.d?TL("Os temas são os sub-tópicos do blueprint.","The topics are the blueprint’s subtopics."):TL("Escolhe primeiro um domínio.","Choose a domain first."))+"</small></label>"+
     TL('<label class="field" for="mkM"><span>Módulo do curso SNAF</span><select id="mkM" data-act="mk" data-k="m">','<label class="field" for="mkM"><span>SNAF course module</span><select id="mkM" data-act="mk" data-k="m">')+mopts+TL("</select><small>Aproximação: cada questão vai para o módulo do guia que melhor lhe corresponde.</small></label>","</select><small>Approximation: each question goes to the guide module that best matches it.</small></label>")+
     TL('<label class="field" for="mkSt"><span>Que questões</span><select id="mkSt" data-act="mk" data-k="st">','<label class="field" for="mkSt"><span>Which questions</span><select id="mkSt" data-act="mk" data-k="st">')+st+"</select></label>"+
-    TL('<div class="field"><span>Número de questões</span><div class="range"><input type="range" id="mkN" min="5" max="60" step="5" value="','<div class="field"><span>Number of questions</span><div class="range"><input type="range" id="mkN" min="5" max="60" step="5" value="')+m.n+TL('" data-act="mkn" aria-label="Número de questões"><output id="mkNo" for="mkN">','" data-act="mkn" aria-label="Number of questions"><output id="mkNo" for="mkN">')+m.n+"</output></div></div>"))+"</section>"+
-    '<section class="panel sum" id="mkSum">'+mkSummary()+"</section></div>";
+    mkSizeHTML(mkList().length)))+"</section>"+
+    '<section class="panel sum" id="mkSum">'+mkSummary()+"</section></div>");
 }
 function mkGo(){
-  var m=mkState(),L=mkList();if(!L.length)return;
+  var m=mkState();
+  if(m.tab==="r"){
+    var c=revCalc(), rl=TL("O que mais tens de rever","What you most need to review"), ri=interleave(shuffle(revPick(c,m.rn).ids));
+    if(!ri.length)return;
+    return m.rf==="x"?startExam({ids:ri,min:ri.length*1.5,label:rl,rev:1}):startSession("custom",rl,ri);
+  }
+  var L=mkList();if(!L.length)return;
   var lab=m.fmt==="d"?TL("Banco completo","Full bank"):m.s?m.s:m.d?"D"+m.d+" · "+DN[m.d]:m.m?modName(m.m):TL("Sessão à medida","Custom session");
   var ids=interleave(shuffle(L.map(function(q){return q.id;})).slice(0,m.fmt==="d"?L.length:m.n));
   if(m.fmt==="x")startExam({ids:ids,min:ids.length*1.5,label:lab});
@@ -1703,6 +1856,9 @@ document.addEventListener("click",function(ev){
     case "rktab":(ui.rk||(ui.rk={tab:"bad",d:""})).tab=v;render();break;
     case "rktrain":var rl=Array.prototype.map.call(document.querySelectorAll("details.rk .qid"),function(x){return x.textContent;});var rids=pool(false).filter(function(q){return rl.indexOf(q.label||("Question "+q.id))>=0;}).map(function(q){return q.id;});startSession("rank",TL("Ranking: mais erradas","Ranking: most missed"),shuffle(rids));break;
     case "mkfmt":mkState().fmt=v;render();break;
+    case "mktab":mkState().tab=v;render();break;
+    case "mkrf":mkState().rf=v;render();break;
+    case "mksz":if(mkState().tab==="r")mkState().rn=+v;else mkState().n=+v;render();break;
     case "bank":S.cfg.bank=v;saveLocal();render();break;
     case "mkgo":mkGo();break;
     case "examclear":S.cfg.examDate="";S.cfg.exT=Date.now();ui.smartCache=null;markDirty("p");render();break;
@@ -1774,7 +1930,9 @@ document.addEventListener("keydown",function(e){
   }
 });
 function route(){var t=(location.hash||"#hoje").slice(1);view=["hoje","treino","montar","simulado","progresso","ranking","global","plano","exame","labs","conta","sobre","novidades"].indexOf(t)>=0?t:"hoje";if(view==="global")ui.lbRows=null;render();}
-document.addEventListener("input",function(ev){var el=ev.target;if(el.dataset.act==="mkn"){mkState().n=+el.value;var o=$("mkNo");if(o)o.textContent=el.value;var sm=$("mkSum");if(sm)sm.innerHTML=mkSummary();}});
+document.addEventListener("input",function(ev){var el=ev.target;if(el.dataset.act==="mkn"){var mk=mkState(),rv=mk.tab==="r";if(rv)mk.rn=+el.value;else mk.n=+el.value;var o=$("mkNo");if(o)o.textContent=el.value;var sm=$("mkSum");if(sm)sm.innerHTML=mkSummary();
+    document.querySelectorAll("#mkSz button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===el.value||(+b.dataset.v>+el.max&&el.value===el.max)?"true":"false");});
+    var rw=$("mkRows");if(rw&&rv){var c=revCalc();rw.innerHTML=revRows(c,revPick(c,mk.rn));}}});
 document.addEventListener("toggle",function(ev){var t=ev.target;if(t.classList&&t.classList.contains("topic")){try{localStorage.setItem("csa2-topic",t.open?"1":"0");}catch(e){}}},true);
 function donutTip(ev){
   var seg=ev.target.closest&&ev.target.closest(".donut [data-seg]");
