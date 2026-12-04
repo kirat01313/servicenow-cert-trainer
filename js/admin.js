@@ -56,6 +56,7 @@
       '<label class="field"><span>labs.json</span><input id="uLabs" type="file" accept=".json"></label>' +
       '<label class="field"><span>topics.json</span><input id="uTopics" type="file" accept=".json"></label>' +
       '<label class="field"><span>en.json (inglês)</span><input id="uEn" type="file" accept=".json"></label>' +
+      '<label class="field"><span>cards.json (flashcards)</span><input id="uCards" type="file" accept=".json"></label>' +
       '<button class="btn primary" type="submit">Enviar conteúdo</button></form>' +
       '<p class="log" id="uLog"></p></section>' +
       '<section class="panel"><h2>Códigos de acesso</h2>' +
@@ -126,7 +127,7 @@
     var cert = form.querySelector("#uCert").value;
     var btn = form.querySelector('button[type="submit"]');
     btn.disabled = true;
-    Promise.all(["#uData", "#uLabs", "#uTopics", "#uEn"].map(function (id) {
+    Promise.all(["#uData", "#uLabs", "#uTopics", "#uEn", "#uCards"].map(function (id) {
       return readJson(form.querySelector(id));
     }))
       .then(function (files) {
@@ -140,6 +141,7 @@
         if (files[1]) rows.push({ cert: cert, key: "labs", data: files[1] });
         if (files[2]) rows.push({ cert: cert, key: "topics", data: files[2] });
         if (files[3]) rows.push({ cert: cert, key: "en", data: files[3] });
+        if (files[4]) rows.push({ cert: cert, key: "cards", data: files[4] });
         line(data.questions.length + " questões em " + parts + " partes.");
         var chain = Promise.resolve();
         rows.forEach(function (row) {

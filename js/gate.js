@@ -101,9 +101,9 @@
       switchTo: "Mudar para o ",
       bar: "Estás no Treino CSA",
       privacyHtml:
-        "<h3>O que guardamos</h3><ul><li>O teu <b>email</b>, para entrares.</li><li>O teu <b>progresso de estudo</b>: respostas, sessões, simulados, datas e definições.</li><li>Para o <b>ranking global</b> (entras sozinho quando respondes à primeira questão): o nome que aparece aos colegas e as tuas estatísticas (índice, prontidão, cobertura, acerto por domínio, simulados, dias seguidos e atividade dos últimos 14 dias).</li></ul>" +
-        "<h3>Quem vê</h3><ul><li>O teu progresso: só tu.</li><li>O ranking global e o teu perfil: os colegas com acesso à mesma certificação. O teu email nunca aparece.</li><li>Se te esconderes do ranking, só os administradores continuam a ver a tua linha.</li><li>O administrador vê quantas contas usaram cada código, não o teu progresso.</li></ul>" +
-        "<h3>Os teus direitos</h3><ul><li>Na página <b>Conta e perfil</b> podes mudar o nome do ranking, esconder-te, exportar o progresso e apagar a conta.</li><li>Apagar a conta apaga o progresso, o acesso e o lugar no ranking. Não dá para desfazer.</li></ul>" +
+        "<h3>O que guardamos</h3><ul><li>O teu <b>email</b>, para entrares.</li><li>O teu <b>progresso de estudo</b>: respostas, sessões, simulados, flashcards, datas e definições.</li><li>As tuas <b>notas da turma</b>: o texto que publicas numa questão, com o teu nome do ranking.</li><li>Para o <b>ranking global</b> (entras sozinho quando respondes à primeira questão): o nome que aparece aos colegas e as tuas estatísticas (índice, prontidão, cobertura, acerto por domínio, simulados, dias seguidos e atividade dos últimos 14 dias).</li></ul>" +
+        "<h3>Quem vê</h3><ul><li>O teu progresso: tu e os administradores da turma, que veem as estatísticas de estudo de cada aluno na página «Turma» para acompanharem a turma.</li><li>As notas da turma: todos os colegas com acesso à mesma certificação, com o teu nome do ranking. Podes editar ou apagar as tuas.</li><li>O ranking global e o teu perfil: os colegas com acesso à mesma certificação. O teu email nunca aparece.</li><li>Se te esconderes do ranking, só os administradores continuam a ver a tua linha.</li><li>O administrador vê também quantas contas usaram cada código.</li></ul>" +
+        "<h3>Os teus direitos</h3><ul><li>Na página <b>Conta e perfil</b> podes mudar o nome do ranking, esconder-te, exportar o progresso e apagar a conta.</li><li>Apagar a conta apaga o progresso, o acesso, o lugar no ranking e as tuas notas da turma. Não dá para desfazer.</li></ul>" +
         "<h3>Sobre a app</h3><p>Projeto de estudo feito por um aluno do UpSkill (IPCA) para preparar os exames ServiceNow CSA e CAD. Não é afiliado à ServiceNow. As questões vêm dos bancos partilhados na formação e de um site público de prática (marcadas ExamBase); as notas baseiam-se na documentação oficial da ServiceNow; os excertos do guia do curso só aparecem a quem tem acesso.</p>",
       deleteAccount: "Apagar a minha conta",
       deleteConfirm: "Tens a certeza? O progresso, o acesso e o lugar no ranking são apagados e não dá para desfazer. Exporta o progresso antes, se o quiseres guardar.",
@@ -182,9 +182,9 @@
       switchTo: "Switch to ",
       bar: "You’re in the CSA Trainer",
       privacyHtml:
-        "<h3>What we store</h3><ul><li>Your <b>email</b>, so you can sign in.</li><li>Your <b>study progress</b>: answers, sessions, practice exams, dates and settings.</li><li>For the <b>global ranking</b> (you join by yourself when you answer your first question): the name your classmates see and your stats (index, readiness, coverage, accuracy per domain, practice exams, day streak and the last 14 days of activity).</li></ul>" +
-        "<h3>Who sees it</h3><ul><li>Your progress: only you.</li><li>The global ranking and your profile: classmates with access to the same certification. Your email never appears.</li><li>If you hide from the ranking, only the admins still see your row.</li><li>The admin sees how many accounts used each code, not your progress.</li></ul>" +
-        "<h3>Your rights</h3><ul><li>On the <b>Account and profile</b> page you can change your ranking name, hide, export your progress and delete your account.</li><li>Deleting your account deletes your progress, access and ranking place. It can’t be undone.</li></ul>" +
+        "<h3>What we store</h3><ul><li>Your <b>email</b>, so you can sign in.</li><li>Your <b>study progress</b>: answers, sessions, practice exams, flashcards, dates and settings.</li><li>Your <b>class notes</b>: the text you post on a question, with your ranking name.</li><li>For the <b>global ranking</b> (you join by yourself when you answer your first question): the name your classmates see and your stats (index, readiness, coverage, accuracy per domain, practice exams, day streak and the last 14 days of activity).</li></ul>" +
+        "<h3>Who sees it</h3><ul><li>Your progress: you and the class admins, who see each student’s study stats on the «Class» page to follow the class.</li><li>Class notes: every classmate with access to the same certification, with your ranking name. You can edit or delete yours.</li><li>The global ranking and your profile: classmates with access to the same certification. Your email never appears.</li><li>If you hide from the ranking, only the admins still see your row.</li><li>The admin also sees how many accounts used each code.</li></ul>" +
+        "<h3>Your rights</h3><ul><li>On the <b>Account and profile</b> page you can change your ranking name, hide, export your progress and delete your account.</li><li>Deleting your account deletes your progress, access, ranking place and your class notes. It can’t be undone.</li></ul>" +
         "<h3>About the app</h3><p>A study project made by an UpSkill (IPCA) student to prepare for the ServiceNow CSA and CAD exams. Not affiliated with ServiceNow. The questions come from the banks shared during the course and from a public practice site (marked ExamBase); the notes are based on the official ServiceNow documentation; the course guide excerpts only show to people with access.</p>",
       deleteAccount: "Delete my account",
       deleteConfirm: "Are you sure? Your progress, access and ranking place are deleted and it can’t be undone. Export your progress first if you want to keep it.",
@@ -697,6 +697,7 @@
           "labs.json": byKey.labs || { labs: [], map: {} },
           "topics.json": byKey.topics || null,
           "en.json": byKey.en || null,
+          "cards.json": byKey.cards || null,
         };
       });
   }
@@ -817,6 +818,52 @@
             return r.data || row;
           });
       },
+      cmList: function () {
+        return sb
+          .from("comments")
+          .select("id,qid,user_id,author,body,created_at,edited_at")
+          .eq("cert", CERT)
+          .order("created_at", { ascending: true })
+          .then(function (r) {
+            if (r.error) throw r.error;
+            return r.data || [];
+          });
+      },
+      cmAdd: function (qid, author, body) {
+        return sb
+          .from("comments")
+          .insert({ cert: CERT, qid: qid, user_id: uid, author: String(author || "").slice(0, 40), body: body })
+          .then(function (r) {
+            if (r.error) throw r.error;
+          });
+      },
+      cmEdit: function (id, body) {
+        return sb
+          .from("comments")
+          .update({ body: body, edited_at: new Date().toISOString() })
+          .eq("id", id)
+          .then(function (r) {
+            if (r.error) throw r.error;
+          });
+      },
+      cmDel: function (id) {
+        return sb
+          .from("comments")
+          .delete()
+          .eq("id", id)
+          .then(function (r) {
+            if (r.error) throw r.error;
+          });
+      },
+      adminData: function () {
+        return Promise.all([
+          sb.from("user_docs").select("user_id,doc,data,updated_at").in("doc", [CERT + ":progress", CERT + ":days", CERT + ":exams"]),
+          sb.from("leaderboard").select("user_id,display_name,hidden").eq("cert", CERT),
+        ]).then(function (r) {
+          if (r[0].error) throw r[0].error;
+          return { docs: r[0].data || [], lb: (r[1].data || []) };
+        });
+      },
       lbLeave: function () {
         return sb
           .from("leaderboard")
@@ -848,6 +895,8 @@
       .maybeSingle()
       .then(function (r) {
         isAdmin = !r.error && !!r.data;
+        var tab = document.querySelector('[data-tab="turma"]');
+        if (tab) tab.hidden = !isAdmin;
       });
 
     certBar();
