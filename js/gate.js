@@ -1,8 +1,23 @@
 (function () {
   "use strict";
 
-  var CERT = "csa";
   var LS = window.localStorage;
+  var CERTS = {
+    csa: { code: "CSA", name: "Certified System Administrator", tag: "ZURICH · 60 Q · 90 MIN" },
+    cad: { code: "CAD", name: "Certified Application Developer", tag: "APP DEV · 60 Q · 90 MIN" },
+  };
+  var CERT = CERTS[safeGet("trainer-cert")] ? safeGet("trainer-cert") : "csa";
+  var ACCESS = [];
+  /* chaves locais de cada certificação: o CSA mantém as antigas */
+  function certKeys(c) {
+    var p = c === "csa" ? "csa2" : c + "2";
+    return [p, p + "-labs", p + "-ex-doc"];
+  }
+  function allCertKeys() {
+    return Object.keys(CERTS).reduce(function (a, c) {
+      return a.concat(certKeys(c));
+    }, []);
+  }
   var cfg = window.APP_CONFIG || {};
   var gate = document.getElementById("gate");
   var lang = safeGet("csa2-lang") === "en" ? "en" : "pt";
@@ -81,11 +96,15 @@
       current: "A estudar",
       soon: "Em breve",
       moreCerts: "Mais certificações ServiceNow a caminho.",
+      noAccess: "Sem acesso",
+      open: "Abrir",
+      switchTo: "Mudar para o ",
+      bar: "Estás no Treino CSA",
       privacyHtml:
         "<h3>O que guardamos</h3><ul><li>O teu <b>email</b>, para entrares.</li><li>O teu <b>progresso de estudo</b>: respostas, sessões, simulados, datas e definições.</li><li>Para o <b>ranking global</b> (entras sozinho quando respondes à primeira questão): o nome que aparece aos colegas e as tuas estatísticas (índice, prontidão, cobertura, acerto por domínio, simulados, dias seguidos e atividade dos últimos 14 dias).</li></ul>" +
         "<h3>Quem vê</h3><ul><li>O teu progresso: só tu.</li><li>O ranking global e o teu perfil: os colegas com acesso à mesma certificação. O teu email nunca aparece.</li><li>Se te esconderes do ranking, só os administradores continuam a ver a tua linha.</li><li>O administrador vê quantas contas usaram cada código, não o teu progresso.</li></ul>" +
         "<h3>Os teus direitos</h3><ul><li>Na página <b>Conta e perfil</b> podes mudar o nome do ranking, esconder-te, exportar o progresso e apagar a conta.</li><li>Apagar a conta apaga o progresso, o acesso e o lugar no ranking. Não dá para desfazer.</li></ul>" +
-        "<h3>Sobre a app</h3><p>Projeto de estudo feito por um aluno do UpSkill (IPCA) para preparar o exame ServiceNow CSA. Não é afiliado à ServiceNow. As questões vêm do banco partilhado na formação; as notas baseiam-se na documentação oficial da ServiceNow; os excertos do guia do curso só aparecem a quem tem acesso.</p>",
+        "<h3>Sobre a app</h3><p>Projeto de estudo feito por um aluno do UpSkill (IPCA) para preparar os exames ServiceNow CSA e CAD. Não é afiliado à ServiceNow. As questões vêm dos bancos partilhados na formação e de um site público de prática (marcadas ExamBase); as notas baseiam-se na documentação oficial da ServiceNow; os excertos do guia do curso só aparecem a quem tem acesso.</p>",
       deleteAccount: "Apagar a minha conta",
       deleteConfirm: "Tens a certeza? O progresso, o acesso e o lugar no ranking são apagados e não dá para desfazer. Exporta o progresso antes, se o quiseres guardar.",
       deleteGo: "Apagar mesmo",
@@ -158,11 +177,15 @@
       current: "Studying",
       soon: "Coming soon",
       moreCerts: "More ServiceNow certifications on the way.",
+      noAccess: "No access",
+      open: "Open",
+      switchTo: "Switch to ",
+      bar: "You’re in the CSA Trainer",
       privacyHtml:
         "<h3>What we store</h3><ul><li>Your <b>email</b>, so you can sign in.</li><li>Your <b>study progress</b>: answers, sessions, practice exams, dates and settings.</li><li>For the <b>global ranking</b> (you join by yourself when you answer your first question): the name your classmates see and your stats (index, readiness, coverage, accuracy per domain, practice exams, day streak and the last 14 days of activity).</li></ul>" +
         "<h3>Who sees it</h3><ul><li>Your progress: only you.</li><li>The global ranking and your profile: classmates with access to the same certification. Your email never appears.</li><li>If you hide from the ranking, only the admins still see your row.</li><li>The admin sees how many accounts used each code, not your progress.</li></ul>" +
         "<h3>Your rights</h3><ul><li>On the <b>Account and profile</b> page you can change your ranking name, hide, export your progress and delete your account.</li><li>Deleting your account deletes your progress, access and ranking place. It can’t be undone.</li></ul>" +
-        "<h3>About the app</h3><p>A study project made by an UpSkill (IPCA) student to prepare for the ServiceNow CSA exam. Not affiliated with ServiceNow. The questions come from the bank shared during the course; the notes are based on the official ServiceNow documentation; the course guide excerpts only show to people with access.</p>",
+        "<h3>About the app</h3><p>A study project made by an UpSkill (IPCA) student to prepare for the ServiceNow CSA and CAD exams. Not affiliated with ServiceNow. The questions come from the banks shared during the course and from a public practice site (marked ExamBase); the notes are based on the official ServiceNow documentation; the course guide excerpts only show to people with access.</p>",
       deleteAccount: "Delete my account",
       deleteConfirm: "Are you sure? Your progress, access and ranking place are deleted and it can’t be undone. Export your progress first if you want to keep it.",
       deleteGo: "Delete for real",
@@ -170,9 +193,33 @@
     },
   };
 
-  function t(k) {
-    var cur = safeGet("csa2-lang") === "en" ? "en" : "pt";
-    return TXT[cur][k];
+  var CTXT = {
+    cad: {
+      pt: {
+        title: "Treino CAD",
+        tagline: "Prepara o exame Certified Application Developer da ServiceNow com revisões espaçadas, simulados e labs.",
+        kicker: "ServiceNow · Certified Application Developer",
+        headline: "Passa no CAD com método.",
+        f1: "224 questões organizadas pelos 6 domínios do blueprint",
+        f3: "30 labs passo a passo para a tua PDI",
+        bar: "Estás no Treino CAD",
+      },
+      en: {
+        title: "CAD Trainer",
+        tagline: "Prepare for the ServiceNow Certified Application Developer exam with spaced reviews, practice exams and labs.",
+        kicker: "ServiceNow · Certified Application Developer",
+        headline: "Pass the CAD with a method.",
+        f1: "224 questions organized by the 6 blueprint domains",
+        f3: "30 step-by-step labs for your PDI",
+        bar: "You’re in the CAD Trainer",
+      },
+    },
+  };
+
+  function t(k, lg) {
+    var cur = lg || (safeGet("csa2-lang") === "en" ? "en" : "pt");
+    var o = CTXT[CERT] && CTXT[CERT][cur];
+    return o && o[k] != null ? o[k] : TXT[cur][k];
   }
   function safeGet(k) {
     try {
@@ -199,6 +246,74 @@
     document.documentElement.lang = lang === "en" ? "en" : "pt-PT";
   })();
 
+  var EMB = {
+    csa: '<svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 5.8 5.8v5.1c0 4.1 2.6 7.4 6.2 9 3.6-1.6 6.2-4.9 6.2-9V5.8z"/><circle cx="12" cy="11.4" r="2.1" stroke-width="1.3"/><circle cx="12" cy="11.4" r="3.25" stroke-width="1.35" stroke-dasharray="1.15 1.4" stroke-linecap="butt"/></svg>',
+    cad: '<svg class="emb" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 4.5C7.8 4.5 7 5.3 7 6.9v2.5c0 1.3-.6 2.1-1.9 2.6 1.3.5 1.9 1.3 1.9 2.6v2.5c0 1.6.8 2.4 2.5 2.4"/><path d="M14.5 4.5c1.7 0 2.5.8 2.5 2.4v2.5c0 1.3.6 2.1 1.9 2.6-1.3.5-1.9 1.3-1.9 2.6v2.5c0 1.6-.8 2.4-2.5 2.4"/><circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none"/></svg>',
+  };
+
+  /* cor, emblema, nome e favicon da certificação escolhida */
+  function applyCert() {
+    var c = CERTS[CERT];
+    document.documentElement.dataset.cert = CERT;
+    document.title = t("title");
+    var ic = document.querySelector('link[rel="icon"]');
+    if (ic) ic.href = "img/emblem-" + CERT + ".svg";
+    var logo = document.querySelector(".brand .logo");
+    if (logo) logo.innerHTML = EMB[CERT];
+    var bt = document.querySelector(".brand b");
+    if (bt) {
+      bt.dataset.pt = t("title", "pt");
+      bt.dataset.en = t("title", "en");
+      bt.textContent = t("title");
+    }
+    var sm = document.querySelector(".brand small");
+    if (sm) sm.textContent = c.tag;
+    var sw = document.getElementById("certSw");
+    if (sw) {
+      sw.querySelector(".cs-code").innerHTML = EMB[CERT] + c.code;
+      sw.querySelector(".cs-name").textContent = c.name;
+    }
+  }
+  applyCert();
+
+  /* faixa no topo do conteúdo: diz sempre em que certificação estás */
+  function certBar() {
+    var main = document.querySelector(".app-main");
+    if (!main) return;
+    var old = document.getElementById("certBar");
+    if (old) old.remove();
+    var other = ACCESS.filter(function (c) {
+      return c !== CERT;
+    })[0];
+    var bar = document.createElement("div");
+    bar.className = "certbar";
+    bar.id = "certBar";
+    bar.setAttribute("role", "note");
+    bar.innerHTML =
+      '<span class="cb-emb">' + EMB[CERT] + "</span>" +
+      '<span class="cb-txt"><b data-pt="' + esc(t("bar", "pt")) + '" data-en="' + esc(t("bar", "en")) + '">' + esc(t("bar")) + "</b>" +
+      '<span class="cb-name">' + esc(CERTS[CERT].name) + "</span></span>" +
+      (other
+        ? '<button class="cb-sw" type="button" data-g="certpick" data-v="' + other + '">' +
+          '<span data-pt="' + esc(TXT.pt.switchTo + CERTS[other].code) + '" data-en="' + esc(TXT.en.switchTo + CERTS[other].code) + '">' + esc(t("switchTo") + CERTS[other].code) + "</span>" +
+          EMB[other] + "</button>"
+        : "");
+    main.insertBefore(bar, main.firstChild);
+  }
+
+  function pickCert(c) {
+    if (!CERTS[c] || c === CERT || ACCESS.indexOf(c) < 0) return;
+    safeSet("trainer-cert", c);
+    var go = function () {
+      location.reload();
+    };
+    var f = window.CSA_FLUSH ? window.CSA_FLUSH() : null;
+    if (f && f.then) {
+      f.then(go, go);
+      setTimeout(go, 3000);
+    } else go();
+  }
+
   var ICONS = {"q": "<path d=\"M4 6.5h16M4 12h16M4 17.5h10\"/>", "clock": "<circle cx=\"12\" cy=\"13\" r=\"7.5\"/><path d=\"M12 9v4l2.5 2M9.5 3h5\"/>", "lab": "<path d=\"M9.5 3.5h5M10.5 3.5v6L5 19a1 1 0 0 0 .9 1.5h12.2A1 1 0 0 0 19 19l-5.5-9.5v-6\"/><path d=\"M7.5 15h9\"/>", "chart": "<path d=\"M4 19h16\"/><path d=\"m5 15 4.5-4.5 3.5 3L19 7\"/>"};
   var EYE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 
@@ -206,7 +321,7 @@
     gate.innerHTML =
       '<div class="auth">' +
       '<aside class="auth-brand">' +
-      '<div class="ab-top"><span class="logo" aria-hidden="true">CSA</span><b>' + esc(t("title")) + "</b></div>" +
+      '<div class="ab-top"><span class="logo" aria-hidden="true">' + EMB[CERT] + '</span><b>' + esc(t("title")) + "</b></div>" +
       '<div class="ab-mid"><p class="ab-kicker">' + esc(t("kicker")) + "</p><h1>" + esc(t("headline")) + "</h1>" +
       '<p class="ab-sub">' + esc(t("sub")) + "</p>" +
       '<ul class="ab-feats">' +
@@ -323,17 +438,25 @@
     notice = msg;
     var detail = err ? String(err.message || err.code || err) : "";
     if (err) console.error(err);
+    var others = ACCESS.filter(function (c) {
+      return c !== CERT;
+    });
     layout(
       "",
       "",
       (detail ? '<p class="gate-detail">' + esc(detail) + "</p>" : "") +
+        others
+          .map(function (c) {
+            return '<p class="auth-switch"><button class="btn" type="button" data-g="certpick" data-v="' + c + '">' + esc(t("switchTo") + CERTS[c].code) + "</button></p>";
+          })
+          .join("") +
         '<p class="auth-switch"><button class="link" type="button" data-g="signout">' + esc(t("signout")) + "</button></p>"
     );
   }
 
   function showLoading() {
     gate.hidden = false;
-    gate.innerHTML = '<div class="auth-loading"><span class="logo" aria-hidden="true">CSA</span><span class="spin" aria-hidden="true"></span><p>' + esc(t("loading")) + "</p></div>";
+    gate.innerHTML = '<div class="auth-loading"><span class="logo" aria-hidden="true">' + EMB[CERT] + '</span><span class="spin" aria-hidden="true"></span><p>' + esc(t("loading")) + "</p></div>";
   }
 
   function fail(msg) {
@@ -394,18 +517,15 @@
       return;
     }
     closePops();
-    var list = [
-      { id: "csa", name: "Certified System Administrator", on: true },
-      { id: "cad", name: "Certified Application Developer", on: false },
-    ];
     pop.innerHTML =
       '<p class="mp-head"><span>' + esc(t("certsTitle")) + "</span></p>" +
-      list
-        .map(function (c) {
+      Object.keys(CERTS)
+        .map(function (id) {
+          var on = ACCESS.indexOf(id) >= 0, cur = id === CERT;
           return (
-            '<button role="menuitem" class="mp-cert' + (c.id === CERT ? " on" : "") + '"' + (c.on ? "" : ' disabled aria-disabled="true"') + ' data-g="certpick" data-v="' + c.id + '">' +
-            '<span class="cs-code">' + c.id.toUpperCase() + '</span><span class="mp-cname">' + esc(c.name) + "</span>" +
-            '<span class="pill' + (c.id === CERT ? " ok" : "") + '">' + esc(c.id === CERT ? t("current") : t("soon")) + "</span></button>"
+            '<button role="menuitem" class="mp-cert' + (cur ? " on" : "") + '" data-cert="' + id + '"' + (on ? "" : ' disabled aria-disabled="true"') + ' data-g="certpick" data-v="' + id + '">' +
+            '<span class="cs-code">' + EMB[id] + CERTS[id].code + '</span><span class="mp-cname">' + esc(CERTS[id].name) + "</span>" +
+            '<span class="pill' + (cur ? " ok" : "") + '">' + esc(cur ? t("current") : on ? t("open") : t("noAccess")) + "</span></button>"
           );
         })
         .join("") +
@@ -467,16 +587,20 @@
     return m || t("genericError");
   }
 
-  function hasAccess(uid) {
+  function listAccess(uid) {
     return sb
       .from("entitlements")
       .select("cert")
-      .eq("cert", CERT)
       .eq("user_id", uid)
-      .maybeSingle()
       .then(function (r) {
         if (r.error) throw r.error;
-        return !!r.data;
+        return (r.data || [])
+          .map(function (x) {
+            return x.cert;
+          })
+          .filter(function (c) {
+            return !!CERTS[c];
+          });
       });
   }
 
@@ -490,7 +614,7 @@
   function afterSignIn(session) {
     var uid = session.user.id;
     if (safeGet("csa2-uid") && safeGet("csa2-uid") !== uid) {
-      ["csa2", "csa2-labs", "csa2-ex-doc"].forEach(function (k) {
+      allCertKeys().forEach(function (k) {
         safeSet(k, null);
       });
     }
@@ -508,12 +632,18 @@
       : Promise.resolve();
     return step
       .then(function () {
-        return hasAccess(uid);
+        return listAccess(uid);
       })
-      .then(function (ok) {
-        if (!ok) {
+      .then(function (list) {
+        ACCESS = list;
+        if (!list.length) {
           showUnlock();
           return;
+        }
+        if (list.indexOf(CERT) < 0) {
+          CERT = list.indexOf("csa") >= 0 ? "csa" : list[0];
+          safeSet("trainer-cert", CERT);
+          applyCert();
         }
         return loadContent()
           .then(function (content) {
@@ -631,6 +761,7 @@
 
     window.CSA_BACKEND = {
       cert: CERT,
+      certs: ACCESS.slice(),
       uid: uid,
       email: session.user.email || "",
       isAdmin: function () {
@@ -711,6 +842,7 @@
         isAdmin = !r.error && !!r.data;
       });
 
+    certBar();
     gate.hidden = true;
     gate.innerHTML = "";
     document.body.classList.remove("gated");
@@ -750,6 +882,7 @@
       openCerts(el);
     } else if (a === "certpick") {
       closePops();
+      pickCert(el.dataset.v);
     } else if (a === "dlgclose") {
       document.getElementById("dlg").close();
     } else if (a === "delacct") {
@@ -762,7 +895,7 @@
       el.disabled = true;
       sb.rpc("delete_my_account").then(function (r) {
         if (r.error) throw r.error;
-        ["csa2", "csa2-labs", "csa2-ex-doc", "csa2-uid"].forEach(function (k) {
+        allCertKeys().concat(["csa2-uid", "trainer-cert"]).forEach(function (k) {
           safeSet(k, null);
         });
         return sb.auth.signOut();
