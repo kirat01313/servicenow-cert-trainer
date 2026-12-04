@@ -25,7 +25,7 @@ jobs:
       - name: Put the site files together
         run: |
           mkdir -p _site
-          cp -r index.html admin.html favicon.svg css js _site/
+          cp -r index.html admin.html favicon.svg css js img _site/
 
       - name: Stamp the version so browsers load the new files
         run: |
