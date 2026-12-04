@@ -1,7 +1,7 @@
 -- ServiceNow Cert Trainer · database schema
 -- Run this once in Supabase → SQL Editor → New query.
 
--- Certifications the site can teach (CSA now, CAD and others later)
+-- Certifications the site can teach
 create table if not exists public.certifications (
   id text primary key,
   name text not null,
@@ -11,7 +11,7 @@ create table if not exists public.certifications (
 
 insert into public.certifications (id, name, active, sort) values
   ('csa', 'Certified System Administrator', true, 1),
-  ('cad', 'Certified Application Developer', false, 2)
+  ('cad', 'Certified Application Developer', true, 2)
 on conflict (id) do nothing;
 
 -- People who can upload content and manage access codes
@@ -33,6 +33,7 @@ $$;
 create table if not exists public.access_codes (
   code text primary key,
   cert text not null references public.certifications (id),
+  extra_certs text[] not null default '{}',  -- other certifications the code also gives (class codes give all)
   label text,
   active boolean not null default true,
   max_uses int,
@@ -134,7 +135,7 @@ as $$
     and (max_uses is null or uses < max_uses);
 $$;
 
--- Use a code: gives the signed-in user access to its certification
+-- Use a code: gives the signed-in user access to its certification and the extra ones
 create or replace function public.redeem_access_code(p_code text)
 returns text
 language plpgsql
@@ -143,7 +144,9 @@ set search_path = public
 as $$
 declare
   c public.access_codes%rowtype;
-  added int;
+  ct text;
+  n int;
+  added int := 0;
 begin
   if auth.uid() is null then
     raise exception 'not signed in';
@@ -159,10 +162,13 @@ begin
     return null;
   end if;
 
-  insert into public.entitlements (user_id, cert, source, code)
-  values (auth.uid(), c.cert, 'code', c.code)
-  on conflict (user_id, cert) do nothing;
-  get diagnostics added = row_count;
+  foreach ct in array (array[c.cert] || c.extra_certs) loop
+    insert into public.entitlements (user_id, cert, source, code)
+    values (auth.uid(), ct, 'code', c.code)
+    on conflict (user_id, cert) do nothing;
+    get diagnostics n = row_count;
+    added := added + n;
+  end loop;
 
   if added > 0 then
     update public.access_codes set uses = uses + 1 where code = c.code;

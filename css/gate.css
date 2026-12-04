@@ -389,3 +389,34 @@ body.gated .veil {
   margin: -8px 0 6px;
   word-break: break-word;
 }
+
+/* emblema no ecrã de entrada */
+.auth .logo .emb,
+.auth-loading .logo .emb {
+  width: 24px;
+  height: 24px;
+}
+
+/* CAD: o painel da marca passa a azul */
+:root[data-cert="cad"] .auth-brand {
+  --b-ink: #eaf0fb;
+  --b-ink-2: rgba(234, 240, 251, 0.72);
+  background:
+    radial-gradient(120% 80% at 100% 0%, rgba(191, 215, 255, 0.18), transparent 55%),
+    radial-gradient(90% 70% at 0% 100%, rgba(31, 95, 209, 0.55), transparent 60%),
+    linear-gradient(160deg, #0f1f3d 0%, #0a1630 100%);
+}
+
+:root[data-cert="cad"] .auth .logo,
+:root[data-cert="cad"] .auth-loading .logo {
+  background: #bfd7ff;
+  color: #123a7a;
+}
+
+:root[data-cert="cad"] .ab-kicker {
+  color: #bfd7ff;
+}
+
+:root[data-cert="cad"] .ab-feats svg {
+  stroke: #bfd7ff;
+}

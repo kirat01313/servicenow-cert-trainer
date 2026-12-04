@@ -1,6 +1,7 @@
-# ServiceNow Cert Trainer · Treino CSA
+# ServiceNow Cert Trainer · Treino CSA e CAD
 
-A study app for the **ServiceNow Certified System Administrator (CSA)** exam. It mixes spaced
+A study app for two ServiceNow exams: **Certified System Administrator (CSA)** and
+**Certified Application Developer (CAD)**. It mixes spaced
 repetition, practice exams that follow the official blueprint and hands-on labs for your Personal
 Developer Instance (PDI), and keeps every student's progress in their own account.
 
@@ -8,8 +9,8 @@ Developer Instance (PDI), and keeps every student's progress in their own accoun
 
 The site is bilingual (European Portuguese and English) and works on phones and computers.
 
-> Built first for my UpSkill class at IPCA. New classes get their own access code. The CAD exam and
-> other ServiceNow certifications are next (see the [roadmap](docs/ROADMAP.md)).
+> Built first for my UpSkill class at IPCA. New classes get their own access code. Other ServiceNow
+> certifications may come later (see the [roadmap](docs/ROADMAP.md)).
 
 ## Features
 
@@ -35,7 +36,7 @@ The site is bilingual (European Portuguese and English) and works on phones and 
 - **Plan** – set the exam date and get hours per day, new questions per day and review intervals
   adjusted to the time you have.
 - **The exam** – the official blueprint facts and tips for exam day.
-- **Labs** – 73 step-by-step labs for a PDI, linked to the questions.
+- **Labs** – step-by-step labs for a PDI, linked to the questions (73 for the CSA, 30 for the CAD).
 - **Explanations** – each question has a short note with a link to the official ServiceNow
   documentation, the related lab and the matching pages of the course guide.
 - **Accounts** – sign up with a class access code (with password confirmation and a show/hide
@@ -45,12 +46,15 @@ The site is bilingual (European Portuguese and English) and works on phones and 
   menu when there is something new).
 - **Bring your progress** – export from the old offline file and import it on the Today page or in
   *Progress › Data*; the progress moves to your account.
-- **Certification picker** – under the logo: CSA today, CAD marked *coming soon*.
+- **Two certifications** – switch between CSA and CAD with the picker under the logo or the strip at
+  the top of every page. Each one has its own color and emblem (CSA: green shield with a gear; CAD:
+  blue braces), and its own progress, practice exams, plan, labs and global ranking.
 
 ## How access works
 
 1. A student creates an account with the **access code** of their class.
-2. The code gives the account access to one certification (for now, CSA).
+2. The code gives the account access to its certification and, for class codes, to the other
+   active ones too (`access_codes.extra_certs`).
 3. The questions, notes, labs and course guide excerpts are stored in Supabase and only accounts
    with access can read them (row level security). They are **not** in this repository.
 4. Each student's progress is saved in their own rows; nobody else can read it.
@@ -89,6 +93,7 @@ supabase/
   grants.sql          table permissions for signed-in users
   ranking-and-account.sql   global ranking table and "delete my account" function
   ranking-profiles.sql      automatic ranking (hide option) and the "View profile" stats
+  cad.sql             turns on the CAD and makes class codes give both certifications
 docs/ROADMAP.md       what comes next
 ```
 
@@ -109,8 +114,8 @@ docs/ROADMAP.md       what comes next
 1. Create a project in [Supabase](https://supabase.com) and put its URL and publishable key in
    `js/config.js` (Supabase → Project Settings → API).
 2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql). (Projects created with an
-   older version of this file also need `grants.sql`, `ranking-and-account.sql` and
-   `ranking-profiles.sql`, in that order.)
+   older version of this file also need `grants.sql`, `ranking-and-account.sql`,
+   `ranking-profiles.sql` and `cad.sql`, in that order.)
 3. In **Authentication → URL Configuration**, set the *Site URL* to the GitHub Pages address and add
    it (plus `http://127.0.0.1:5500` for Live Server) to the *Redirect URLs*.
 4. Create your own account on the site, then make it an admin in **SQL Editor**:
@@ -120,8 +125,9 @@ docs/ROADMAP.md       what comes next
    select id from auth.users where email = 'you@example.com';
    ```
 
-5. Open `admin.html`, upload the content files (`data.json`, `labs.json`, `topics.json`, `en.json`)
-   and create an access code for your class.
+5. Open `admin.html`, upload the content files of each certification (`data.json`, `labs.json`,
+   `topics.json`, `en.json` from `content/csa/` and `content/cad/`) and create an access code for
+   your class.
 
 ## Deploy
 
@@ -134,13 +140,17 @@ or without access can't read anything. Never put the secret (`service_role`) key
 
 ## Content and credits
 
-- Questions: a question bank shared during the UpSkill course, kept as written. Only options that
-  were split incorrectly when reading the original spreadsheet were fixed.
+- Questions: the question banks shared during the UpSkill course, kept as written. For the CSA, only
+  options that were split incorrectly when reading the original spreadsheet were fixed. For the CAD,
+  the two versions of the bank were merged without duplicates; where they disagree, the bank's
+  answer stays and the note explains what the documentation says. A few extra questions come from a
+  public practice site and are marked *ExamBase*.
 - Notes and topic descriptions: written for this app, based on the
   [official ServiceNow documentation](https://github.com/ServiceNow/ServiceNowDocs) (Apache 2.0).
 - Course guide excerpts: *ServiceNow Administration Fundamentals*, © ServiceNow. Shown only to
   students with access, for study.
-- Exam facts: the official CSA exam blueprint (KB0011554, January 2026).
+- Exam facts: the official CSA exam blueprint (KB0011554, January 2026) and CAD exam blueprint
+  (KB0011498, January 2026).
 
 This project is not affiliated with or endorsed by ServiceNow.
 

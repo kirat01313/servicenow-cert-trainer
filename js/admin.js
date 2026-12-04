@@ -65,6 +65,7 @@
       '<label class="field"><span>Código</span><input id="cCode" type="text" value="' + esc(randomCode("UPSKILL")) + '" required></label>' +
       '<label class="field"><span>Máximo de contas (vazio = sem limite)</span><input id="cMax" type="number" min="1"></label>' +
       '<label class="field"><span>Válido até (opcional)</span><input id="cExp" type="date"></label>' +
+      '<label class="chk"><input id="cAll" type="checkbox" checked> Código de turma: dá também as outras certificações ativas</label>' +
       '<button class="btn primary" type="submit">Criar código</button></form>' +
       '<div id="codes" style="margin-top:16px"><p class="muted">A carregar…</p></div></section>';
     loadCodes();
@@ -87,7 +88,7 @@
       var rows = (r[0].data || [])
         .map(function (c) {
           return (
-            "<tr><td><code>" + esc(c.code) + "</code></td><td>" + esc(c.cert.toUpperCase()) + "</td><td>" + esc(c.label || "") +
+            "<tr><td><code>" + esc(c.code) + "</code></td><td>" + esc([c.cert].concat(c.extra_certs || []).join(" + ").toUpperCase()) + "</td><td>" + esc(c.label || "") +
             "</td><td>" + c.uses + (c.max_uses ? " / " + c.max_uses : "") + "</td><td>" +
             (c.expires_at ? esc(new Date(c.expires_at).toLocaleDateString("pt-PT")) : "—") + "</td><td>" +
             '<button class="btn" data-a="toggle" data-code="' + esc(c.code) + '" data-on="' + (c.active ? 1 : 0) + '">' +
@@ -185,6 +186,16 @@
       max_uses: max ? parseInt(max, 10) : null,
       expires_at: exp ? new Date(exp + "T23:59:59").toISOString() : null,
     };
+    if (form.querySelector("#cAll").checked) {
+      var extra = certs
+        .filter(function (c) {
+          return c.active && c.id !== row.cert;
+        })
+        .map(function (c) {
+          return c.id;
+        });
+      if (extra.length) row.extra_certs = extra;
+    }
     sb.from("access_codes").insert(row).then(function (r) {
       if (r.error) {
         alert("Não consegui criar o código: " + r.error.message);

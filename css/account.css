@@ -683,3 +683,34 @@
     display: none;
   }
 }
+
+/* emblema dentro do código da certificação (seletor e menu) */
+.certsw .cs-code,
+.menu-pop .cs-code {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.certsw .cs-code .emb,
+.menu-pop .cs-code .emb {
+  width: 13px;
+  height: 13px;
+  stroke-width: 2.1;
+}
+
+/* no menu, cada certificação mostra a sua cor */
+.menu-pop .mp-cert[data-cert="csa"] .cs-code {
+  background: #c6ec8e;
+  color: #2f5b0c;
+}
+
+.menu-pop .mp-cert[data-cert="cad"] .cs-code {
+  background: #bfd7ff;
+  color: #123a7a;
+}
+
+:root[data-cert="cad"] .acct-btn i {
+  background: #0f1f3d;
+  color: #bfd7ff;
+}
