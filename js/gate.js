@@ -257,7 +257,7 @@
     document.documentElement.dataset.cert = CERT;
     document.title = t("title");
     var ic = document.querySelector('link[rel="icon"]');
-    if (ic) ic.href = "img/emblem-" + CERT + ".svg";
+    if (ic) ic.href = "img/fav-" + CERT + ".svg?v=dev";
     var logo = document.querySelector(".brand .logo");
     if (logo) logo.innerHTML = EMB[CERT];
     var bt = document.querySelector(".brand b");
@@ -299,7 +299,15 @@
           EMB[other] + "</button>"
         : "");
     main.insertBefore(bar, main.firstChild);
+    showBarOnHome();
   }
+
+  /* a faixa só aparece no Hoje (sem hash ou #hoje) */
+  function showBarOnHome() {
+    var bar = document.getElementById("certBar");
+    if (bar) bar.hidden = !/^(#hoje)?$/.test(location.hash);
+  }
+  window.addEventListener("hashchange", showBarOnHome);
 
   function pickCert(c) {
     if (!CERTS[c] || c === CERT || ACCESS.indexOf(c) < 0) return;

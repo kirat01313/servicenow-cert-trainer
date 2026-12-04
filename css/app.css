@@ -754,3 +754,33 @@ details.topic[open]>summary span{display:none}
 
 /* labs sem ilustração: os passos ocupam a largura toda */
 .lgrid.nomock{grid-template-columns:minmax(0,1fr)}
+
+/* ---------- identidade: a barra lateral leva a cor da certificação ---------- */
+:root{
+  --side:color-mix(in srgb,var(--accent) 8%,var(--surface));
+  --side-line:color-mix(in srgb,var(--accent) 24%,var(--line));
+  --side-hover:color-mix(in srgb,var(--accent) 12%,var(--surface));
+  --side-on:color-mix(in srgb,var(--accent) 18%,var(--surface));
+}
+.top{background:var(--side);border-bottom-color:var(--side-line)}
+.tabs a:hover{background:var(--side-hover)}
+.tabs a[aria-current="page"]{background:var(--side-on);color:var(--accent-2);box-shadow:inset 0 -2px 0 var(--accent)}
+.certsw{background:var(--surface);border-color:var(--side-line)}
+.certsw:hover{border-color:var(--accent)}
+.brand .logo{width:40px;height:40px;border-radius:12px;box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 20%,transparent)}
+.brand .logo .emb{width:26px;height:26px}
+.brand b{font-size:17px}
+.certsw .cs-code .emb,.menu-pop .cs-code .emb{width:15px!important;height:15px!important}
+@media (min-width:1000px){
+  .top{border-right-color:var(--side-line)}
+  .side-foot{background:var(--side)}
+  .tabs a[aria-current="page"]{box-shadow:inset 3px 0 0 var(--accent)}
+  .tabs .grp{color:color-mix(in srgb,var(--accent) 55%,var(--ink-3))}
+}
+
+/* a faixa da certificação só aparece no Hoje: maior, como cabeçalho */
+.certbar{padding:14px 16px;gap:14px}
+.cb-emb{width:46px;height:46px;border-radius:13px}
+.cb-emb .emb{width:30px;height:30px}
+.cb-txt{flex-direction:column;align-items:flex-start;gap:3px}
+.cb-txt b{font-size:17px}

@@ -420,3 +420,17 @@ body.gated .veil {
 :root[data-cert="cad"] .ab-feats svg {
   stroke: #bfd7ff;
 }
+
+/* emblema maior no ecrã de entrada */
+.auth .logo,
+.auth-loading .logo {
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
+}
+
+.auth .logo .emb,
+.auth-loading .logo .emb {
+  width: 30px;
+  height: 30px;
+}
