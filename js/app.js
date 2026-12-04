@@ -1501,15 +1501,13 @@ var NEWS=[
     "Notas da turma: em cada questão há um separador para deixares uma dica, uma dúvida ou o que achas da resposta. Todos os colegas com acesso à mesma certificação veem as notas, com o nome do ranking. Podes editar e apagar as tuas. É o sítio para discutirmos as questões em conflito.",
     "Pesquisar: menu novo para encontrar questões pelo número (ex.: 210) ou por palavras (ex.: coalesce). Abres a questão, vês a resposta, as explicações e as notas da turma, e podes treinar as que encontraste.",
     "Flashcards: menu novo com cartões de termos e conceitos de cada domínio. Viras o cartão, dizes se sabias, e os que falhas voltam no fim da sessão e mais cedo nas próximas.",
-    "Labs do CAD com ilustrações esquemáticas, como os do CSA.",
-    "Turma (só para administradores): estatísticas de toda a turma e de cada aluno. A página «Privacidade e sobre a app» foi atualizada: os administradores passam a ver as estatísticas de estudo de cada aluno."],
+    "Labs do CAD com ilustrações esquemáticas, como os do CSA."],
     en:[
     "Why each option: after you answer, every option has a short explanation, based on the official documentation, of why it’s right or wrong. It shows after the «Why» note; if you close it, the app remembers. Every CAD and CSA question has it.",
     "Class notes: every question has a section where you can leave a tip, a question or what you think of the answer. Every classmate with access to the same certification sees the notes, with your ranking name. You can edit and delete yours. It’s the place to discuss the questions in conflict.",
     "Search: a new menu to find questions by number (e.g. 210) or keywords (e.g. coalesce). Open a question to see the answer, the explanations and the class notes, and practise the ones you found.",
     "Flashcards: a new menu with cards for the terms and concepts of each domain. Flip the card, say whether you knew it, and the ones you miss come back at the end of the session and sooner next time.",
-    "CAD labs with schematic illustrations, like the CSA ones.",
-    "Class (admins only): stats for the whole class and each student. The «Privacy and about the app» page was updated: admins now see each student’s study stats."]},
+    "CAD labs with schematic illustrations, like the CSA ones."]},
   {d:"2026-12-04",t:["Nova secção: CAD (Certified Application Developer)","New section: CAD (Certified Application Developer)"],pt:[
     "O que muda: o site passa a ter duas secções, CSA e CAD. Trocas no seletor por baixo do logótipo ou no botão da faixa do topo. Cada uma tem cor e emblema próprios: o CSA é verde com um escudo, o CAD é azul com chavetas. A faixa no topo diz sempre em qual estás.",
     "Tudo é separado por certificação: progresso, revisões, simulados, plano, labs e ranking global. O que fazes no CAD não mexe no CSA.",
