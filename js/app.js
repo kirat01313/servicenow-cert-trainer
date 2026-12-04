@@ -1497,6 +1497,12 @@ function vGlobal(){
 
 /* ---------------- conta, privacidade e notas de atualização (versão online) ---------------- */
 var NEWS=[
+  {d:"2026-12-04",k:"2026-12-04.3",t:["Turma para todos e explicações arrumadas","Class page for everyone and tidier explanations"],pt:[
+    "Turma: o menu passa a estar aberto a todos. Mostra os números gerais da turma em cada exame: prontidão média, acerto por domínio, respostas por dia e os temas e questões em que a turma mais falha. São médias e totais de todos juntos; ninguém vê o progresso de um colega. Os números aparecem quando houver pelo menos 3 alunos com progresso.",
+    "A explicação de cada questão está arrumada em secções com cor própria: Porquê cada opção, Na prática, Banco de questões e Notas da turma. Cada uma tem um botão Minimizar e a app lembra-se da tua escolha. As notas da turma passam a estar abertas por defeito."],
+    en:[
+    "Class: the menu is now open to everyone. It shows the overall class numbers for each exam: average readiness, accuracy by domain, answers per day and the topics and questions the class misses most. They’re averages and totals for everyone together; no one sees a classmate’s progress. The numbers show up once at least 3 students have progress.",
+    "Each question’s explanation is laid out in sections with their own colour: Why each option, In practice, Question bank and Class notes. Each one has a Minimize button and the app remembers your choice. Class notes now start open."]},
   {d:"2026-12-04",k:"2026-12-04.2",t:["Porquê cada opção, notas da turma, pesquisa e flashcards","Why each option, class notes, search and flashcards"],pt:[
     "Porquê cada opção: depois de responderes, cada opção tem uma explicação curta, com base na documentação oficial, a dizer porque está certa ou errada. Aparece a seguir à nota «Porquê»; se a fechares, a app lembra-se. Está em todas as questões do CAD e do CSA.",
     "Notas da turma: em cada questão há um separador para deixares uma dica, uma dúvida ou o que achas da resposta. Todos os colegas com acesso à mesma certificação veem as notas, com o nome do ranking. Podes editar e apagar as tuas. É o sítio para discutirmos as questões em conflito.",
@@ -2050,13 +2056,58 @@ function vFlashcards(){
     '<section class="panel"><details class="more"><summary>'+TL("Ver todos os cartões deste filtro (","See every card in this filter (")+L.length+')</summary><dl class="fcl">'+list+"</dl></details></section></div>";
 }
 
-/* ---------------- painel da turma (só administradores) ---------------- */
-var TU={data:null,err:null,loading:false,sel:""};
+/* ---------------- painel da turma ----------------
+   Administradores: números gerais + tabela e detalhe de cada aluno (leem o progresso de todos).
+   Restantes alunos: só os números gerais. Leem um resumo agregado que a app do administrador
+   publica em cert_content (chave class.stats); nunca leem o progresso de outro aluno.
+   Com menos de TU_MIN alunos o resumo não leva números, porque mostraria um aluno sozinho. */
+var TU={data:null,err:null,loading:false,sel:"",snap:null,snapErr:null,snapLoading:false};
+var TU_MIN=3, TU_AGE=6*3600e3;
 function tuOn(){var B=window.CSA_BACKEND;return !!(B&&B.adminData&&B.isAdmin());}
+function tuPubOn(){var B=window.CSA_BACKEND;return !!(B&&B.classStats);}
 function tuLoad(){
   var B=window.CSA_BACKEND;if(!tuOn()||TU.loading)return;TU.loading=true;
-  B.adminData().then(function(d){TU.data=d;TU.err=null;}).catch(function(e){TU.err=e||1;TU.data={docs:[],lb:[]};}).then(function(){TU.loading=false;if(view==="turma")render();});
+  B.adminData().then(function(d){TU.data=d;TU.err=null;}).catch(function(e){TU.err=e||1;TU.data={docs:[],lb:[]};}).then(function(){TU.loading=false;if(!TU.err)tuPublish();if(view==="turma")render();});
 }
+function tuSnapLoad(){
+  if(!tuPubOn()||TU.snapLoading)return;TU.snapLoading=true;
+  window.CSA_BACKEND.classStats().then(function(r){TU.snap=r&&r.data?r.data:null;TU.snapErr=null;}).catch(function(e){TU.snapErr=e||1;})
+    .then(function(){TU.snapLoading=false;if(view==="turma")render();});
+}
+/* resumo da turma: só totais e médias, sem ids nem nomes */
+function tuAgg(U){
+  var t=Date.now(),n=U.length,g={v:1,at:t,n:n,act7:0,ans:0,rd:0,cov:0,exN:0,exAvg:null,days:{},dom:{},weak:[],hard:[]},exS=0,exC=0,subs={},qs={};
+  D.domains.forEach(function(d){g.dom[d.id]={seen:0,c:0};});
+  U.forEach(function(u){var s=u.st;if(s.last&&t-s.last<=7*DAY)g.act7++;g.ans+=s.ans;g.rd+=s.rd;g.cov+=s.cov;g.exN+=s.exN;if(s.exAvg!=null){exS+=s.exAvg;exC++;}
+    for(var k in s.act)g.days[k]=(g.days[k]||0)+s.act[k];
+    for(var x in s.sub){var o=subs[x]||(subs[x]={seen:0,w:0,d:s.sub[x].d});o.seen+=s.sub[x].seen;o.w+=s.sub[x].w;}
+    D.domains.forEach(function(d){g.dom[d.id].seen+=s.dom[d.id].seen;g.dom[d.id].c+=s.dom[d.id].c;});
+    for(var id in u.p){var r=u.p[id],q=Q[id];if(!q||!r.n||isX(q)||!q.scorable||q.dep)continue;var z=qs[id]||(qs[id]={n:0,w:0});z.n++;if(!r.l)z.w++;}});
+  if(n){g.rd=Math.round(g.rd/n);g.cov=Math.round(g.cov/n);}
+  g.exAvg=exC?Math.round(exS/exC):null;
+  g.weak=tuWeak(subs,5).slice(0,8).map(function(x){return {k:x.k,d:x.d,n:x.n,e:Math.round(x.e*1000)/1000};});
+  g.hard=Object.keys(qs).map(function(id){return {id:+id,n:qs[id].n,e:Math.round(1000*qs[id].w/qs[id].n)/1000};}).filter(function(x){return x.n>=Math.min(3,n);}).sort(function(a,b){return b.e-a.e||b.n-a.n;}).slice(0,10);
+  return g;
+}
+function tuPublish(){
+  var B=window.CSA_BACKEND;if(!tuOn()||!B.classStatsSave||!TU.data||!D)return;
+  var g=tuAgg(tuUsers()),pub=g.n>=TU_MIN?g:{v:1,at:g.at,n:g.n,few:true};
+  B.classStatsSave(pub).then(function(){TU.snap=pub;if(view==="turma")render();}).catch(function(){});
+}
+/* a app do administrador atualiza o resumo sozinha quando ele tem mais de TU_AGE */
+function tuAuto(){
+  if(!D||!tuOn()||!tuPubOn())return;
+  window.CSA_BACKEND.classStats().then(function(r){var s=r&&r.data;if(!s||Date.now()-(s.at||0)>TU_AGE)tuLoad();}).catch(function(){});
+}
+function tuClassHTML(g){
+  var weak=g.weak||[],hard=(g.hard||[]).filter(function(x){return Q[x.id];});
+  var kpi='<section class="tuk big">'+[[g.n,TL("alunos com progresso","students with progress")],[g.act7,TL("ativos nos últimos 7 dias","active in the last 7 days")],[g.ans,TL("respostas no total","answers in total")],[g.rd+"%",TL("prontidão média","average readiness")],[g.cov+"%",TL("banco visto (média)","bank seen (average)")],[g.exN,TL("simulados completos","complete practice exams")],[g.exAvg!=null?g.exAvg+"%":"—",TL("média dos simulados","practice exam average")]].map(function(k){return '<div class="panel"><b class="num">'+k[0]+"</b><span>"+k[1]+"</span></div>";}).join("")+"</section>";
+  var doms='<section class="panel"><p class="lbl">'+TL("Acerto da turma por domínio","Class accuracy by domain")+"</p>"+D.domains.map(function(d){var o=(g.dom||{})[d.id]||{seen:0,c:0};return '<div class="turow"><span>D'+d.id+" · "+esc(d.name)+" · "+d.w+"%</span>"+tuBar(pct(o.c,o.seen),pct(o.c,o.seen)+"%")+"</div>";}).join("")+'<p class="lbl" style="margin-top:18px">'+TL("Respostas por dia (14 dias)","Answers per day (14 days)")+"</p>"+tuDays14(g.days||{})+"</section>";
+  var wk='<section class="panel"><p class="lbl">'+TL("Temas em que a turma mais falha","Topics the class misses most")+"</p>"+(weak.length?'<ul class="tuw">'+weak.map(function(x){return "<li><span>D"+x.d+" · "+esc(x.k)+'</span><span class="num">'+Math.round(x.e*100)+TL("% erradas · ","% wrong · ")+x.n+TL(" respostas"," answers")+"</span></li>";}).join("")+"</ul>":'<p class="small muted">'+TL("Ainda poucas respostas.","Too few answers yet.")+"</p>")+"</section>";
+  var hd='<section class="panel"><p class="lbl">'+TL("Questões mais falhadas","Most missed questions")+"</p>"+(hard.length?'<ul class="tuw">'+hard.map(function(x){var q=Q[x.id];return '<li><button class="link" data-act="srgo" data-v="'+q.id+'">'+esc(q.label||q.id)+"</button> <span class=\"tuq\">"+esc(q.stem.slice(0,90))+(q.stem.length>90?"…":"")+'</span><span class="num">'+Math.round(x.e*100)+"% · "+x.n+"</span></li>";}).join("")+"</ul>":'<p class="small muted">'+TL("Ainda poucas respostas.","Too few answers yet.")+"</p>")+"</section>";
+  return kpi+'<div class="grid2">'+doms+wk+"</div>"+hd;
+}
+function tuWhen(at){var d=new Date(at);return dmy(at)+TL(" às "," at ")+pad(d.getHours())+":"+pad(d.getMinutes());}
 function tuUsers(){
   var d=TU.data||{docs:[],lb:[]},by={},names={};
   (d.lb||[]).forEach(function(r){names[r.user_id]=r;});
@@ -2089,28 +2140,27 @@ function tuPerson(u){
     '<p class="lbl" style="margin-top:18px">'+TL("Atividade (14 dias)","Activity (14 days)")+"</p>"+tuDays14(s.act)+(exs?'<p class="lbl" style="margin-top:18px">'+TL("Últimos simulados","Latest practice exams")+'</p><ul class="tue">'+exs+"</ul>":"")+"</div></div></section>";
 }
 function vTurma(){
-  var head=pageHead(TL("Turma","Class"),TL("Estatísticas de toda a turma e de cada aluno no ","Stats for the whole class and each student in the ")+CC+TL(". Só os administradores veem esta página.",". Only admins see this page."));
-  if(!tuOn())return head+'<div class="empty"><b>'+TL("Só para administradores","Admins only")+"</b>"+TL("Esta página mostra as estatísticas da turma.","This page shows the class stats.")+"</div>";
+  var adm=tuOn();
+  var head=pageHead(TL("Turma","Class"),adm?TL("Estatísticas de toda a turma e de cada aluno no ","Stats for the whole class and each student in the ")+CC+TL(". Os colegas veem só os números gerais; a tabela de alunos e o detalhe de cada um são só para administradores.",". Classmates only see the overall numbers; the student table and each student’s details are for admins only.")
+    :TL("Números de toda a turma no ","Numbers for the whole class in the ")+CC+TL(": médias e totais de todos os alunos juntos. Ninguém vê aqui o progresso de um colega, nem o teu.",": averages and totals for all students together. No one sees a classmate’s progress here, nor yours."));
+  if(!adm){
+    if(!tuPubOn())return head+'<div class="empty"><b>'+TL("Só na versão online","Online version only")+"</b>"+TL("Os números da turma precisam de sessão iniciada no site.","The class numbers need you to be signed in on the site.")+"</div>";
+    if(!TU.snap&&!TU.snapErr){tuSnapLoad();return head+'<div class="empty"><b>'+TL("A carregar os números da turma…","Loading the class numbers…")+"</b></div>";}
+    var g=TU.snap;
+    if(TU.snapErr||!g||g.few||!(g.n>=TU_MIN))return head+'<div class="empty"><b>'+TL("Ainda não há números da turma","No class numbers yet")+"</b>"+TL("Aparecem quando houver pelo menos "+TU_MIN+" alunos com progresso neste exame.","They show up once at least "+TU_MIN+" students have progress in this exam.")+"</div>";
+    return head+'<div class="stack">'+tuClassHTML(g)+'<p class="note">'+TL("Atualizado a ","Updated on ")+tuWhen(g.at)+TL(". Os números atualizam-se algumas vezes por dia.",". The numbers refresh a few times a day.")+"</p></div>";
+  }
   if(!TU.data){tuLoad();return head+'<div class="empty"><b>'+TL("A carregar as estatísticas…","Loading the stats…")+"</b></div>";}
   if(TU.err)return head+'<div class="empty"><b>'+TL("Não consegui ler o progresso da turma","Couldn’t read the class progress")+"</b>"+TL("Corre o ficheiro supabase/turma.sql no Supabase (dá aos administradores leitura do progresso).","Run supabase/turma.sql in Supabase (it lets admins read the progress).")+"</div>";
   var U=tuUsers();
   if(!U.length)return head+'<div class="empty"><b>'+TL("Ainda ninguém estudou esta certificação","No one has studied this certification yet")+"</b></div>";
-  var t=Date.now(),act7=U.filter(function(u){return u.st.last&&t-u.st.last<=7*DAY;}).length,ans=0,rd=0,cov=0,exN=0,exS=0,exC=0,sum={},subs={},qs={},dom={};
-  D.domains.forEach(function(d){dom[d.id]={seen:0,c:0};});
-  U.forEach(function(u){var s=u.st;ans+=s.ans;rd+=s.rd;cov+=s.cov;exN+=s.exN;if(s.exAvg!=null){exS+=s.exAvg;exC++;}
-    for(var k in s.act)sum[k]=(sum[k]||0)+s.act[k];
-    for(var x in s.sub){var o=subs[x]||(subs[x]={seen:0,w:0,d:s.sub[x].d});o.seen+=s.sub[x].seen;o.w+=s.sub[x].w;}
-    D.domains.forEach(function(d){dom[d.id].seen+=s.dom[d.id].seen;dom[d.id].c+=s.dom[d.id].c;});
-    for(var id in u.p){var r=u.p[id],q=Q[id];if(!q||!r.n||isX(q)||!q.scorable||q.dep)continue;var z=qs[id]||(qs[id]={n:0,w:0});z.n++;if(!r.l)z.w++;}});
-  var n=U.length,weak=tuWeak(subs,5).slice(0,8),hard=Object.keys(qs).map(function(id){return {q:Q[id],n:qs[id].n,e:qs[id].w/qs[id].n};}).filter(function(x){return x.n>=Math.min(3,n);}).sort(function(a,b){return b.e-a.e||b.n-a.n;}).slice(0,10);
-  var kpi='<section class="tuk big">'+[[n,TL("alunos com progresso","students with progress")],[act7,TL("ativos nos últimos 7 dias","active in the last 7 days")],[ans,TL("respostas no total","answers in total")],[Math.round(rd/n)+"%",TL("prontidão média","average readiness")],[Math.round(cov/n)+"%",TL("banco visto (média)","bank seen (average)")],[exN,TL("simulados completos","complete practice exams")],[exC?Math.round(exS/exC)+"%":"—",TL("média dos simulados","practice exam average")]].map(function(k){return '<div class="panel"><b class="num">'+k[0]+"</b><span>"+k[1]+"</span></div>";}).join("")+"</section>";
-  var doms='<section class="panel"><p class="lbl">'+TL("Acerto da turma por domínio","Class accuracy by domain")+"</p>"+D.domains.map(function(d){var o=dom[d.id];return '<div class="turow"><span>D'+d.id+" · "+esc(d.name)+" · "+d.w+"%</span>"+tuBar(pct(o.c,o.seen),pct(o.c,o.seen)+"%")+"</div>";}).join("")+'<p class="lbl" style="margin-top:18px">'+TL("Respostas por dia (14 dias)","Answers per day (14 days)")+"</p>"+tuDays14(sum)+"</section>";
-  var wk='<section class="panel"><p class="lbl">'+TL("Temas em que a turma mais falha","Topics the class misses most")+"</p>"+(weak.length?'<ul class="tuw">'+weak.map(function(x){return "<li><span>D"+x.d+" · "+esc(x.k)+'</span><span class="num">'+Math.round(x.e*100)+TL("% erradas · ","% wrong · ")+x.n+TL(" respostas"," answers")+"</span></li>";}).join("")+"</ul>":'<p class="small muted">'+TL("Ainda poucas respostas.","Too few answers yet.")+"</p>")+"</section>";
-  var hd='<section class="panel"><p class="lbl">'+TL("Questões mais falhadas","Most missed questions")+"</p>"+(hard.length?'<ul class="tuw">'+hard.map(function(x){return '<li><button class="link" data-act="srgo" data-v="'+x.q.id+'">'+esc(x.q.label||x.q.id)+"</button> <span class=\"tuq\">"+esc(x.q.stem.slice(0,90))+(x.q.stem.length>90?"…":"")+'</span><span class="num">'+Math.round(x.e*100)+"% · "+x.n+"</span></li>";}).join("")+"</ul>":'<p class="small muted">'+TL("Ainda poucas respostas.","Too few answers yet.")+"</p>")+"</section>";
   var rows=U.map(function(u){var s=u.st;return '<tr class="'+(TU.sel===u.id?"me":"")+'"><td><button class="link" data-act="tusel" data-v="'+u.id+'">'+esc(u.name)+"</button>"+(u.hidden?' <span class="tag">'+TL("escondido","hidden")+"</span>":"")+'</td><td class="r num">'+s.rd+'%</td><td class="r num">'+s.cov+'%</td><td class="r num">'+s.acc+'%</td><td class="r num">'+s.ans+'</td><td class="r num">'+(s.exAvg==null?"—":s.exAvg+"%")+'</td><td class="r">'+(s.last?dmy(s.last):"—")+"</td></tr>";}).join("");
   var tbl='<section class="panel"><p class="lbl">'+TL("Alunos","Students")+'</p><div class="tbl"><table class="lbt"><thead><tr><th>'+TL("Nome","Name")+'</th><th class="r">'+TL("Prontidão","Readiness")+'</th><th class="r">'+TL("Visto","Seen")+'</th><th class="r">'+TL("Certas","Right")+'</th><th class="r">'+TL("Respostas","Answers")+'</th><th class="r">'+TL("Simulados","Exams")+'</th><th class="r">'+TL("Último dia","Last day")+"</th></tr></thead><tbody>"+rows+'</tbody></table></div><p class="small faint" style="margin:10px 0 0">'+TL("Clica num nome para ver o detalhe. Certas = acertadas na última tentativa, sobre as vistas. Só conta o banco Deloitte.","Click a name to see the details. Right = correct on the last attempt, over those seen. Only the Deloitte bank counts.")+"</p></section>";
-  var sel=U.filter(function(u){return u.id===TU.sel;})[0];
-  return head+'<div class="stack">'+kpi+'<div class="grid2">'+doms+wk+"</div>"+hd+tbl+(sel?tuPerson(sel):"")+"</div>";
+  var sel=U.filter(function(u){return u.id===TU.sel;})[0], pub=TU.snap;
+  var note='<p class="note">'+TL("Os colegas veem só os blocos de cima (números gerais) e só com "+TU_MIN+" ou mais alunos. ","Classmates only see the blocks above (overall numbers), and only with "+TU_MIN+" or more students. ")+
+    (pub&&pub.at?TL("Última publicação: ","Last published: ")+tuWhen(pub.at)+(pub.few?TL(" (ainda sem números, poucos alunos)"," (no numbers yet, too few students)"):"")+". ":"")+
+    '<button class="link" data-act="tupub">'+TL("Atualizar agora","Refresh now")+"</button></p>";
+  return head+'<div class="stack">'+tuClassHTML(tuAgg(U))+note+tbl+(sel?tuPerson(sel):"")+"</div>";
 }
 
 /* ---------------- eventos ---------------- */
@@ -2160,6 +2210,7 @@ document.addEventListener("click",function(ev){
     case "fcno":fcAnswer(false);break;
     case "fcstop":var fs=fcState();fs.on=false;fs.done=fs.i>0;render();break;
     case "fcrev":fcState().rev=v==="1";render();break;
+    case "tupub":TU.data=null;render();break;
     case "tusel":TU.sel=TU.sel===v?"":v;render();if(TU.sel){var tp=document.querySelector(".tuk:not(.big)");if(tp)tp.scrollIntoView({behavior:"smooth",block:"center"});}break;
     case "rktab":(ui.rk||(ui.rk={tab:"bad",d:""})).tab=v;render();break;
     case "rktrain":var rl=Array.prototype.map.call(document.querySelectorAll("details.rk .qid"),function(x){return x.textContent;});var rids=pool(false).filter(function(q){return rl.indexOf(q.label||("Question "+q.id))>=0;}).map(function(q){return q.id;});startSession("rank",TL("Ranking: mais erradas","Ranking: most missed"),shuffle(rids));break;
@@ -2313,6 +2364,7 @@ document.addEventListener("change",function(ev){
   else if(t.dataset&&t.dataset.done){if(t.checked)LS.done[t.dataset.done]=Date.now();else delete LS.done[t.dataset.done];saveLabs(true);if(view==="labs"&&!ui.lab)render();}
 });
 initSync();
+setTimeout(tuAuto,15000);
 if(window.claude&&window.claude.use){window.claude.use("assets").then(function(a){if(a){ui.assets=a;if(D)render();}}).catch(function(){});}
 if(window.claude&&window.claude.use){window.claude.use("downloads").then(function(d){if(d){ui.downloads=d;if(D&&view==="progresso")render();}}).catch(function(){});}
 if(window.claude&&window.claude.use){window.claude.use("sample").then(function(s){if(s){ui.sample=s;if(D&&(view==="treino"||view==="simulado"))render();}}).catch(function(){});}
