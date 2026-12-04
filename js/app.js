@@ -35,7 +35,7 @@ function clone(o){return JSON.parse(JSON.stringify(o));}
 function when(due){var d=Math.round((sod(due)-sod(Date.now()))/DAY);return d<=0?TL("ainda hoje","later today"):d===1?TL("amanhã","tomorrow"):TL("daqui a ","in ")+d+TL(" dias"," days");}
 
 /* ---------------- estado local ---------------- */
-function blank(){return {v:2,p:{},cal:{s:[0,0],a:[0,0],p:[0,0]},days:{},exams:[],log:[],cfg:{newPerDay:15,sessMax:60,pomo:"25/5",dep:false,examDate:""},sess:null,exam:null,pomo:{mode:"idle",running:false,endsAt:0,remain:0,cycle:0}};}
+function blank(){return {v:2,fc:{},p:{},cal:{s:[0,0],a:[0,0],p:[0,0]},days:{},exams:[],log:[],cfg:{newPerDay:15,sessMax:60,pomo:"25/5",dep:false,examDate:""},sess:null,exam:null,pomo:{mode:"idle",running:false,endsAt:0,remain:0,cycle:0}};}
 function loadLocal(){
   var s=null,b=blank();
   try{s=JSON.parse(localStorage.getItem(KEY));}catch(e){}
@@ -61,8 +61,8 @@ function pruneDays(d){var keys=Object.keys(d).sort().slice(-150),o={};keys.forEa
 function writeDoc(k){
   if(!sync.db)return Promise.resolve();
   if(k==="l")return writeLog();
-  var body=k==="p"?{p:S.p,cal:S.cal,t:Date.now(),ex:S.cfg.examDate||"",ext:S.cfg.exT||0}:k==="d"?{d:pruneDays(S.days)}:{list:S.exams.slice(-30)};
-  var name=k==="p"?"progress":k==="d"?"days":"exams";
+  var body=k==="p"?{p:S.p,cal:S.cal,t:Date.now(),ex:S.cfg.examDate||"",ext:S.cfg.exT||0}:k==="d"?{d:pruneDays(S.days)}:k==="c"?{c:S.fc||{}}:{list:S.exams.slice(-30)};
+  var name=k==="p"?"progress":k==="d"?"days":k==="c"?"cards":"exams";
   return ref(name).set(body).then(function(){retried[k]=0;sync.state="cloud";sync.at=Date.now();paintSync();})
   .catch(function(e){
     var c=e&&e.code;
@@ -81,7 +81,8 @@ function initSync(){
     if(!ok)return;
     sync.state="syncing"; paintSync();
     var slow=setTimeout(function(){if(sync.state==="syncing"){sync.state="slow";paintSync();}},10000);
-    return Promise.all([ref("progress").get(),ref("days").get(),ref("exams").get()].concat(logMonths().map(function(m){return ref("log-"+m).get();}))).then(function(r){
+    return Promise.all([ref("progress").get(),ref("days").get(),ref("exams").get()].concat(logMonths().map(function(m){return ref("log-"+m).get();})).concat([ref("cards").get().catch(function(){return {exists:false};})])).then(function(r){
+      var rc=r.pop(), needC=mergeFC(rc&&rc.exists?clone((rc.data()||{}).c||{}):{});
       clearTimeout(slow);
       var needP=mergeP(r[0].exists?clone(r[0].data()||{}):{});
       var needD=mergeDays(r[1].exists?clone((r[1].data()||{}).d||{}):{});
@@ -89,7 +90,7 @@ function initSync(){
       var needL=mergeLog(r.slice(3).map(function(x){return x.exists?((x.data()||{}).l||[]):[];}));
       if(fixRetries())needP=true;
       saveLocal();
-      if(needP)dirty.p=1; if(needD)dirty.d=1; if(needE)dirty.e=1; if(needL)dirty.l=1;
+      if(needP)dirty.p=1; if(needD)dirty.d=1; if(needE)dirty.e=1; if(needL)dirty.l=1; if(needC)dirty.c=1;
       sync.state="cloud"; sync.at=Date.now();
       if(Object.keys(dirty).length)flush();
       paintSync(); if(D)render(); loadLabsRemote();
@@ -106,6 +107,12 @@ function mergeP(remote){
   if(S.cal.fx&&!rc.fx&&remote.p)return true;
   ["s","a","p"].forEach(function(c){var r=rc[c]||[0,0],l=S.cal[c]||[0,0];
     if(l[1]>r[1])need=true; S.cal[c]=[Math.max(l[0],r[0]),Math.max(l[1],r[1])];});
+  return need;
+}
+function mergeFC(rc){
+  var need=false,id;S.fc=S.fc||{};
+  for(id in rc){if(!S.fc[id]||(rc[id].t||0)>(S.fc[id].t||0))S.fc[id]=rc[id];}
+  for(id in S.fc){if(!rc[id]||(S.fc[id].t||0)>(rc[id].t||0))need=true;}
   return need;
 }
 function mergeDays(rd){
@@ -472,7 +479,10 @@ function buildLabsEN(){
 /* aplica o idioma ao conteúdo: notas «Porquê», descrições dos temas e labs (a versão portuguesa fica guardada) */
 function applyContent(){
   var en=LANG==="en"&&EN;
-  if(D)D.questions.forEach(function(q){var d=q.doc;if(!d)return;if(d.n_pt==null)d.n_pt=d.n;d.n=en&&EN.notes&&EN.notes[q.id]?EN.notes[q.id]:d.n_pt;});
+  if(D)D.questions.forEach(function(q){
+    if(q.why){if(q.why_pt==null)q.why_pt=q.why;q.why=en&&EN.why&&EN.why[q.id]?EN.why[q.id]:q.why_pt;}
+    var d=q.doc;if(!d)return;if(d.n_pt==null)d.n_pt=d.n;d.n=en&&EN.notes&&EN.notes[q.id]?EN.notes[q.id]:d.n_pt;});
+  if(CARDS_PT)CARDS=en&&EN.cards?CARDS_PT.map(function(c){var t=EN.cards[c.id];return t?Object.assign({},c,{f:t.f||c.f,b:t.b||c.b,s:c.s}):c;}):CARDS_PT;
   if(T_PT)T=en&&EN.topics?EN.topics:T_PT;
   if(LABS_PT){if(en&&!LABS_EN)LABS_EN=buildLabsEN();LABS=en?LABS_EN:LABS_PT;}
 }
@@ -486,7 +496,7 @@ function setLang(v){
   ui.smartCache=null; render(); paintSync();
 }
 /* nomes das sessões guardados no progresso: mostram-se no idioma atual */
-var LBLS=[["Sessão de hoje","Today’s session"],["Revisões em atraso","Overdue reviews"],["Erros confiantes","Confident mistakes"],["Questões que errei","Questions I got wrong"],["Questões novas","New questions"],["Todas, misturadas","All, shuffled"],["Todos os domínios","All domains"],["Bloco final: refazer as erradas","Final block: redo the wrong ones"],["Ranking: mais erradas","Ranking: most missed"],["Erros do simulado","Practice exam mistakes"],["Sessão à medida","Custom session"]];
+var LBLS=[["Sessão de hoje","Today’s session"],["Revisões em atraso","Overdue reviews"],["Erros confiantes","Confident mistakes"],["Questões que errei","Questions I got wrong"],["Questões novas","New questions"],["Todas, misturadas","All, shuffled"],["Todos os domínios","All domains"],["Bloco final: refazer as erradas","Final block: redo the wrong ones"],["Ranking: mais erradas","Ranking: most missed"],["Erros do simulado","Practice exam mistakes"],["Sessão à medida","Custom session"],["Pesquisa","Search"]];
 function lbl(x){
   if(!x)return x;
   for(var i=0;i<LBLS.length;i++)if(x===LBLS[i][0]||x===LBLS[i][1])return TL(LBLS[i][0],LBLS[i][1]);
@@ -655,13 +665,15 @@ function explainHTML(q,chosen){
   var raw="FRONT\n"+q.stem+(q.opts.length?"\n\n"+optOrder(q).order.map(function(i,pos){return String.fromCharCode(65+pos)+". "+q.opts[i].text;}).join("\n"):"")+(q.note?"\n\n"+dtext(q,q.note):"")+"\n\nBACK\n"+dtext(q,q.back);
   return '<div class="ex">'+
     docHTML(q)+
+    whyHTML(q)+
     labForQ(q)+
     ai+
     TL('<div><p class="lbl">Resposta no banco de questões</p><div class="verb">','<div><p class="lbl">Answer in the question bank</p><div class="verb">')+esc(dtext(q,q.back))+"</div></div>"+
     (q.note?TL('<div><p class="lbl">Nota no banco de questões</p><div class="verb">','<div><p class="lbl">Note in the question bank</p><div class="verb">')+esc(q.note.replace(/^\*+\s*/,""))+"</div></div>":"")+
     (key?TL('<details class="more"><summary>No livro SNAF','<details class="more"><summary>In the SNAF book')+(pages.length?TL(" (pág. "," (p. ")+pages.join(", ")+")":"")+"</summary>"+(q.weak?TL('<p class="weak">O guia não trata este tema de forma direta. As frases abaixo são as mais próximas que encontrei.</p>','<p class="weak">The guide doesn’t cover this topic directly. The sentences below are the closest I found.</p>'):"")+key+"</details>":"")+
-    TL('<details class="more"><summary>Excertos completos do guia (','<details class="more"><summary>Full excerpts from the guide (')+q.refs.length+")</summary>"+refs+"</details>"+
-    TL('<details class="more"><summary>Linha original do Excel</summary><pre class="raw">','<details class="more"><summary>Original Excel row</summary><pre class="raw">')+esc(raw)+"</pre></details>"+
+    (q.refs.length?TL('<details class="more"><summary>Excertos completos do guia (','<details class="more"><summary>Full excerpts from the guide (')+q.refs.length+")</summary>"+refs+"</details>":"")+
+    '<details class="more"><summary>'+(CERT==="csa"?TL("Linha original do Excel","Original Excel row"):TL("Texto original do banco","Original bank text"))+'</summary><pre class="raw">'+esc(raw)+"</pre></details>"+
+    commentsHTML(q)+
   "</div>";
 }
 function fillCachedAI(){
@@ -785,7 +797,7 @@ function vLabs(){
   }
   var nd=list.filter(function(L){return LS.done[L.id];}).length, by={};
   list.forEach(function(L){var d=labDomain(L);(by[d]=by[d]||[]).push(L);});
-  return '<div class="vh"><h1>Labs</h1><p>'+nd+TL(" de "," of ")+list.length+TL(' feitos na PDI</p></div><p style="color:var(--ink-2);max-width:66ch;margin:0 0 8px">Cada lab mostra como chegar ao tema de uma questão numa instância real: o caminho no menu, os passos (com base na documentação oficial)'+(CERT==="csa"?", o que deves ver e uma ilustração do ecrã":" e o que deves ver")+'. Também aparecem dentro de cada questão, depois de responderes.</p><div class="labl">',' done in the PDI</p></div><p style="color:var(--ink-2);max-width:66ch;margin:0 0 8px">Each lab shows how to reach a question’s topic in a real instance: the menu path, the steps (based on the official documentation)'+(CERT==="csa"?", what you should see and an illustration of the screen":" and what you should see")+'. They also appear inside each question, after you answer.</p><div class="labl">')+
+  return '<div class="vh"><h1>Labs</h1><p>'+nd+TL(" de "," of ")+list.length+TL(' feitos na PDI</p></div><p style="color:var(--ink-2);max-width:66ch;margin:0 0 8px">Cada lab mostra como chegar ao tema de uma questão numa instância real: o caminho no menu, os passos (com base na documentação oficial), o que deves ver e uma ilustração do ecrã. Também aparecem dentro de cada questão, depois de responderes.</p><div class="labl">',' done in the PDI</p></div><p style="color:var(--ink-2);max-width:66ch;margin:0 0 8px">Each lab shows how to reach a question’s topic in a real instance: the menu path, the steps (based on the official documentation), what you should see and an illustration of the screen. They also appear inside each question, after you answer.</p><div class="labl">')+
     D.domains.filter(function(d){return by[d.id];}).map(function(d){return TL("<h2>Domínio ","<h2>Domain ")+d.id+" · "+esc(d.name)+"</h2>"+by[d.id].map(function(L){
       return '<a href="#labs" data-act="labopen" data-v="'+L.id+'"><span class="ck'+(LS.done[L.id]?" on":"")+'">'+(LS.done[L.id]?"✓":"")+"</span><b>"+esc(L.t)+"</b><small>"+L.qs.length+TL(" questões"," questions")+(LS.shots[L.id]?" · 📷":"")+"</small></a>";}).join("");}).join("")+"</div>";
 }
@@ -1054,7 +1066,7 @@ function reportHTML(E,isExam){
 function render(){
   if(!D)return;
   document.querySelectorAll(".tabs a").forEach(function(a){if(a.dataset.tab===view)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
-  var V={treino:vTreino,simulado:vSimulado,progresso:vProgresso,labs:vLabs,montar:vMontar,ranking:vRanking,global:vGlobal,plano:vPlano,exame:vExame,conta:vConta,sobre:vSobre,novidades:vNovidades};
+  var V={treino:vTreino,simulado:vSimulado,progresso:vProgresso,labs:vLabs,montar:vMontar,ranking:vRanking,global:vGlobal,plano:vPlano,exame:vExame,conta:vConta,sobre:vSobre,novidades:vNovidades,pesquisa:vPesquisa,flashcards:vFlashcards,turma:vTurma};
   var h=(V[view]||vHoje)();
   $("view").innerHTML=h; fillCachedAI(); paintSync(); paintExamTop();
 }
@@ -1484,6 +1496,20 @@ function vGlobal(){
 
 /* ---------------- conta, privacidade e notas de atualização (versão online) ---------------- */
 var NEWS=[
+  {d:"2026-12-04",k:"2026-12-04.2",t:["Porquê cada opção, notas da turma, pesquisa e flashcards","Why each option, class notes, search and flashcards"],pt:[
+    "Porquê cada opção: depois de responderes, cada opção tem uma explicação curta, com base na documentação oficial, a dizer porque está certa ou errada. Aparece a seguir à nota «Porquê»; se a fechares, a app lembra-se. Já está em todas as questões do CAD; as do CSA chegam a seguir.",
+    "Notas da turma: em cada questão há um separador para deixares uma dica, uma dúvida ou o que achas da resposta. Todos os colegas com acesso à mesma certificação veem as notas, com o nome do ranking. Podes editar e apagar as tuas. É o sítio para discutirmos as questões em conflito.",
+    "Pesquisar: menu novo para encontrar questões pelo número (ex.: 210) ou por palavras (ex.: coalesce). Abres a questão, vês a resposta, as explicações e as notas da turma, e podes treinar as que encontraste.",
+    "Flashcards: menu novo com cartões de termos e conceitos de cada domínio. Viras o cartão, dizes se sabias, e os que falhas voltam no fim da sessão e mais cedo nas próximas.",
+    "Labs do CAD com ilustrações esquemáticas, como os do CSA.",
+    "Turma (só para administradores): estatísticas de toda a turma e de cada aluno. A página «Privacidade e sobre a app» foi atualizada: os administradores passam a ver as estatísticas de estudo de cada aluno."],
+    en:[
+    "Why each option: after you answer, every option has a short explanation, based on the official documentation, of why it’s right or wrong. It shows after the «Why» note; if you close it, the app remembers. Every CAD question already has it; the CSA ones are coming next.",
+    "Class notes: every question has a section where you can leave a tip, a question or what you think of the answer. Every classmate with access to the same certification sees the notes, with your ranking name. You can edit and delete yours. It’s the place to discuss the questions in conflict.",
+    "Search: a new menu to find questions by number (e.g. 210) or keywords (e.g. coalesce). Open a question to see the answer, the explanations and the class notes, and practise the ones you found.",
+    "Flashcards: a new menu with cards for the terms and concepts of each domain. Flip the card, say whether you knew it, and the ones you miss come back at the end of the session and sooner next time.",
+    "CAD labs with schematic illustrations, like the CSA ones.",
+    "Class (admins only): stats for the whole class and each student. The «Privacy and about the app» page was updated: admins now see each student’s study stats."]},
   {d:"2026-12-04",t:["Nova secção: CAD (Certified Application Developer)","New section: CAD (Certified Application Developer)"],pt:[
     "O que muda: o site passa a ter duas secções, CSA e CAD. Trocas no seletor por baixo do logótipo ou no botão da faixa do topo. Cada uma tem cor e emblema próprios: o CSA é verde com um escudo, o CAD é azul com chavetas. A faixa no topo diz sempre em qual estás.",
     "Tudo é separado por certificação: progresso, revisões, simulados, plano, labs e ranking global. O que fazes no CAD não mexe no CSA.",
@@ -1569,7 +1595,7 @@ var NEWS=[
   {d:"",t:["Antes da versão online (ficheiro HTML)","Before the online version (HTML file)"],pt:["Versão em inglês (PT | EN), com os termos do livro em inglês.","Relógio por questão em tempo real, que não para ao mudar de separador.","Treino do dia limitado a 60 questões.","Plano com as horas por dia corrigidas.","Exportar e importar o progresso.","Questão 435 corrigida (opções G e H separadas)."],
     en:["English version (PT | EN), with the book’s English terms.","Real-time clock per question that doesn’t stop when you switch tabs.","Today’s practice capped at 60 questions.","Plan with corrected hours per day.","Export and import your progress.","Question 435 fixed (options G and H split)."]}
 ];
-window.CSA_NEWS_LATEST=NEWS[0].d;
+window.CSA_NEWS_LATEST=NEWS[0].k||NEWS[0].d;
 function longDate(d){return d?new Date(d+"T12:00:00").toLocaleDateString(LOC(),{day:"numeric",month:"long",year:"numeric"}):"";}
 function pageHead(h,p){return '<div class="vh"><div><h1>'+h+"</h1>"+(p?"<p>"+p+"</p>":"")+"</div></div>";}
 function onlineOnly(head){return head+'<div class="empty"><b>'+TL("Disponível só na versão online.","Only available in the online version.")+"</b></div>";}
@@ -1608,7 +1634,7 @@ function vSobre(){
     '<section class="panel"><div class="phead"><p class="lbl">'+TL("Notas de atualização","Release notes")+'</p><a class="link" href="#novidades">'+TL("Ver todas","See all")+"</a></div>"+newsHTML(NEWS[0])+"</section></div>";
 }
 function vNovidades(){
-  try{localStorage.setItem("csa2-news-seen",NEWS[0].d);}catch(e){}
+  try{localStorage.setItem("csa2-news-seen",NEWS[0].k||NEWS[0].d);}catch(e){}
   return pageHead(TL("Notas de atualização","Release notes"),TL("O que mudou na app, das novidades mais recentes para as mais antigas.","What changed in the app, from the newest to the oldest."))+
     '<div class="stack acct-page">'+NEWS.map(function(n){return '<section class="panel">'+newsHTML(n)+"</section>";}).join("")+"</div>";
 }
@@ -1851,6 +1877,226 @@ function vExame(){
 }
 
 
+/* ---------------- porquê cada opção ---------------- */
+function whyOpen(){try{return localStorage.getItem("csa2-why")!=="0";}catch(e){return true;}}
+function whyHTML(q){
+  var w=q.why; if(!w)return "";
+  var items=optOrder(q).order.map(function(i,pos){var o=q.opts[i],t=w[o.letter];if(!t)return "";var ok=q.ans.indexOf(o.letter)>=0;
+    return '<li class="'+(ok?"ok":"no")+'"><span class="L">'+String.fromCharCode(65+pos)+'</span><div><p class="wo"><b>'+esc(o.text)+'</b><span class="wv">'+(ok?TL("correta","correct"):TL("errada","wrong"))+"</span></p><p>"+esc(t)+"</p></div></li>";}).join("");
+  if(!items)return "";
+  return '<details class="more why"'+(whyOpen()?" open":"")+'><summary>'+TL("Porquê cada opção","Why each option")+'</summary><ol class="whyl">'+items+"</ol></details>";
+}
+
+/* ---------------- notas da turma: comentários por questão (só na versão online) ---------------- */
+var CM={rows:null,err:null,loading:false,open:{},edit:null,del:null,busy:false};
+function cmOn(){return !!(window.CSA_BACKEND&&window.CSA_BACKEND.cmList);}
+function cmLoad(force){
+  if(!cmOn()||CM.loading||(CM.rows&&!force))return;
+  CM.loading=true;
+  window.CSA_BACKEND.cmList().then(function(r){CM.rows=r||[];CM.err=null;}).catch(function(e){CM.err=e||1;if(!CM.rows)CM.rows=[];}).then(function(){CM.loading=false;cmPaint();});
+}
+function cmFor(id){return (CM.rows||[]).filter(function(c){return c.qid===id;});}
+function cmName(){return (ui.lbMine&&ui.lbMine.display_name)||lbDefaultName();}
+function cmDate(t){var d=new Date(t);return d.toLocaleDateString(LOC(),{day:"numeric",month:"short"})+" · "+pad(d.getHours())+":"+pad(d.getMinutes());}
+function cmErrMsg(e){var m=String((e&&(e.message||e.code))||"");return /comments|PGRST205|schema cache|does not exist|relation/i.test(m)?TL("As notas da turma ainda não estão ativas no servidor. Avisa o administrador.","Class notes aren’t set up on the server yet. Tell the admin."):TL("Não consegui guardar. Tenta outra vez.","Couldn’t save. Try again.");}
+function cmInner(q){
+  var B=window.CSA_BACKEND, me=B.uid, adm=B.isAdmin(), L=cmFor(q.id);
+  var list=L.length?L.map(function(c){var mine=c.user_id===me;
+    if(CM.edit===c.id)return '<div class="cmi me"><textarea class="cmta" id="cmE'+c.id+'" maxlength="2000">'+esc(c.body)+'</textarea><div class="row"><button class="btn primary" data-act="cmsave" data-v="'+c.id+'">'+TL("Guardar","Save")+'</button><button class="link" data-act="cmcancel">'+TL("Cancelar","Cancel")+"</button></div></div>";
+    return '<div class="cmi'+(mine?" me":"")+'"><p class="cmh"><b>'+esc(c.author)+"</b>"+(mine?'<span class="tag">'+TL("tu","you")+"</span>":"")+'<span class="cmd">'+cmDate(c.created_at)+(c.edited_at?TL(" · editado"," · edited"):"")+'</span></p><p class="cmb">'+esc(c.body).replace(/\n/g,"<br>")+"</p>"+
+      (mine||adm?'<p class="cma">'+(mine?'<button class="link" data-act="cmedit" data-v="'+c.id+'">'+TL("Editar","Edit")+"</button>":"")+'<button class="link cmx" data-act="cmdel" data-v="'+c.id+'">'+(CM.del===c.id?TL("Apagar mesmo?","Delete for real?"):TL("Apagar","Delete"))+"</button></p>":"")+"</div>";}).join("")
+    :'<p class="small muted cmnone">'+(CM.rows?TL("Ainda ninguém deixou uma nota nesta questão. Sê o primeiro: uma dica, uma dúvida ou o que achas da resposta.","No one has left a note on this question yet. Be the first: a tip, a question or what you think of the answer."):TL("A carregar…","Loading…"))+"</p>";
+  return (CM.err?'<p class="cmerr">'+cmErrMsg(CM.err)+"</p>":"")+'<div class="cml">'+list+'</div><div class="cmf"><label class="sr-only" for="cmT'+q.id+'">'+TL("A tua nota","Your note")+'</label><textarea class="cmta" id="cmT'+q.id+'" maxlength="2000" placeholder="'+TL("Escreve uma dica, uma dúvida ou o que achas da resposta…","Write a tip, a question or what you think of the answer…")+'"></textarea><div class="row"><button class="btn primary" data-act="cmpost" data-v="'+q.id+'">'+TL("Publicar","Post")+'</button><span class="small faint">'+TL("Os colegas com acesso ao ","Classmates with access to the ")+CC+TL(" veem o texto e o teu nome do ranking ("," see the text and your ranking name (")+esc(cmName())+TL("). Ctrl+Enter publica.","). Ctrl+Enter posts.")+"</span></div></div>";
+}
+function commentsHTML(q){
+  if(!cmOn())return "";
+  cmLoad();
+  return '<details class="more cm" data-cmq="'+q.id+'"'+(CM.open[q.id]?" open":"")+'><summary>'+TL("Notas da turma","Class notes")+' <span class="cmn">'+(CM.rows?cmFor(q.id).length:"…")+'</span></summary><div class="cmbox" id="cmBox'+q.id+'">'+cmInner(q)+"</div></details>";
+}
+function cmPaint(){
+  document.querySelectorAll("details.cm").forEach(function(d){
+    var id=+d.dataset.cmq,q=Q[id];if(!q)return;
+    var t=$("cmT"+id),draft=t?t.value:"",b=$("cmBox"+id);
+    if(b)b.innerHTML=cmInner(q);
+    var t2=$("cmT"+id);if(t2&&draft)t2.value=draft;
+    var n=d.querySelector(".cmn");if(n)n.textContent=cmFor(id).length;
+  });
+}
+function cmReload(){return window.CSA_BACKEND.cmList().then(function(r){CM.rows=r||[];CM.err=null;cmPaint();});}
+function cmPost(id){
+  var t=$("cmT"+id),body=t?t.value.trim():"";if(!body){if(t)t.focus();return;}if(CM.busy)return;CM.busy=true;
+  window.CSA_BACKEND.cmAdd(id,cmName(),body).then(function(){var t2=$("cmT"+id);if(t2)t2.value="";return cmReload();}).then(function(){toast(TL("Nota publicada.","Note posted."));})
+  .catch(function(e){CM.err=e||1;cmPaint();}).then(function(){CM.busy=false;});
+}
+function cmSave(cid){var t=$("cmE"+cid),body=t?t.value.trim():"";if(!body)return;window.CSA_BACKEND.cmEdit(cid,body).then(function(){CM.edit=null;return cmReload();}).catch(function(e){CM.err=e||1;cmPaint();});}
+function cmDel(cid){if(CM.del!==cid){CM.del=cid;cmPaint();return;}window.CSA_BACKEND.cmDel(cid).then(function(){CM.del=null;return cmReload();}).catch(function(e){CM.err=e||1;cmPaint();});}
+
+/* ---------------- pesquisar no banco ---------------- */
+function srState(){return ui.sr||(ui.sr={q:"",d:"",b:"all",deep:false,open:null,show:{},more:0});}
+function norm(x){return String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");}
+function qNum(q){var m=String(q.label||"").match(/(\d+)\s*$/);return m?+m[1]:q.id;}
+function srText(q,deep){var t=q.stem+" "+q.opts.map(function(o){return o.text;}).join(" ");if(deep){t+=" "+((q.doc&&q.doc.n)||"");if(q.why)for(var k in q.why)t+=" "+q.why[k];}return norm(t);}
+function srTerms(){return norm(srState().q).split(/\s+/).filter(function(w){return w.length>0;});}
+function srFind(){
+  var s=srState(), raw=s.q.trim(); if(!D||!raw)return [];
+  var list=D.questions.filter(function(q){return (!s.d||String(q.d)===s.d)&&(s.b==="all"||(s.b==="x"?isX(q):!isX(q)));});
+  var num=raw.match(/^(?:#|q|quest[aã]o|question|n\.?º?)?\s*(\d{1,4})$/i);
+  if(num){var n=+num[1],byLabel=list.filter(function(q){return qNum(q)===n;});return byLabel.length?byLabel:list.filter(function(q){return q.id===n;});}
+  var terms=srTerms();
+  return list.filter(function(q){var t=srText(q,s.deep);return terms.every(function(w){return t.indexOf(w)>=0;});});
+}
+function reEsc(w){var B=String.fromCharCode(92);return w.split("").map(function(ch){return ".*+?^${}()|[]/".indexOf(ch)>=0||ch===B?B+ch:ch;}).join("");}
+function hl(text){
+  var terms=srTerms().filter(function(w){return w.length>1&&!/^[0-9]+$/.test(w);});
+  if(!terms.length)return esc(text);
+  var re=new RegExp(terms.map(reEsc).join("|"),"gi"),out="",last=0,m;
+  while((m=re.exec(text))){out+=esc(text.slice(last,m.index))+"<mark>"+esc(m[0])+"</mark>";last=m.index+m[0].length;if(!m[0].length)re.lastIndex++;}
+  return out+esc(text.slice(last));
+}
+function srRow(q){
+  var s=srState(),r=rec(q.id),open=s.open===q.id,st=!r||!r.n?TL("nova","new"):r.l?TL("certa","right"):TL("errada","wrong"),sc=!r||!r.n?"nw":r.l?"ok":"no";
+  return '<li class="sri'+(open?" open":"")+'"><button class="srh" data-act="sropen" data-v="'+q.id+'" aria-expanded="'+open+'"><span class="srm"><span class="qno">'+esc(q.label||("Question "+q.id))+"</span>"+srcTag(q)+'<span class="tag">D'+q.d+" · "+esc(q.sub)+'</span><span class="srs '+sc+'">'+st+'</span></span><span class="srt">'+hl(q.stem.length>260?q.stem.slice(0,260)+"…":q.stem)+"</span></button>"+(open?srDetail(q):"")+"</li>";
+}
+function srDetail(q){
+  var show=!!srState().show[q.id];
+  return '<div class="srd">'+stemHTML(q)+optsHTML(q,show?{chosen:[],reveal:true}:{sel:[],act:"noop"})+
+    '<div class="row srbtn"><button class="btn'+(show?"":" primary")+'" data-act="srshow" data-v="'+q.id+'">'+(show?TL("Esconder a resposta","Hide the answer"):TL("Mostrar a resposta e as explicações","Show the answer and explanations"))+'</button><button class="btn" data-act="srtrain" data-v="'+q.id+'">'+TL("Treinar esta questão","Practise this question")+"</button></div>"+
+    (show?'<div class="verdict nt">'+TL("A correta é ","The correct answer is ")+"<b>"+dls(q,q.ans)+"</b>.</div>"+explainHTML(q,[]):"")+"</div>";
+}
+function srResHTML(){
+  var s=srState(), raw=s.q.trim();
+  if(!raw)return '<div class="empty"><b>'+TL("Escreve um número ou palavras","Type a number or keywords")+"</b>"+TL("Por exemplo: <code>210</code>, <code>coalesce</code>, <code>g_scratchpad</code> ou <code>update set</code>. Todas as palavras têm de aparecer na questão (enunciado ou opções).","For example: <code>210</code>, <code>coalesce</code>, <code>g_scratchpad</code> or <code>update set</code>. Every word has to appear in the question (stem or options).")+"</div>";
+  var R=srFind(), lim=40+(s.more||0);
+  if(!R.length)return '<div class="empty"><b>'+TL("Nenhuma questão encontrada","No questions found")+"</b>"+TL("Tenta menos palavras, outro domínio ou marca «Procurar também nas notas e explicações».","Try fewer words, another domain or tick «Also search notes and explanations».")+"</div>";
+  return '<div class="srhead"><p class="small muted">'+R.length+(R.length===1?TL(" questão encontrada"," question found"):TL(" questões encontradas"," questions found"))+'</p><button class="btn" data-act="srtrainall">'+TL("Treinar ","Practise ")+(R.length===1?TL("esta","this one"):TL("estas ","these ")+Math.min(R.length,200))+"</button></div>"+
+    '<ol class="srl">'+R.slice(0,lim).map(srRow).join("")+"</ol>"+(R.length>lim?'<div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-act="srmore">'+TL("Mostrar mais ","Show ")+Math.min(40,R.length-lim)+TL(""," more")+"</button></div>":"");
+}
+function srUpd(){var r=$("srRes");if(r)r.innerHTML=srResHTML();}
+function vPesquisa(){
+  var s=srState();
+  var dopts='<option value="">'+TL("Todos os domínios","All domains")+"</option>"+D.domains.map(function(d){return '<option value="'+d.id+'"'+(s.d===String(d.id)?" selected":"")+">D"+d.id+" · "+esc(d.name)+"</option>";}).join("");
+  var bank=hasX()?'<div class="field"><span>'+TL("Banco","Bank")+'</span><div class="seg" role="group" aria-label="'+TL("Banco","Bank")+'">'+[["all",TL("Todos","All")],["d","Deloitte"],["x","ExamBase"]].map(function(b){return '<button data-act="srbank" data-v="'+b[0]+'" aria-pressed="'+(s.b===b[0])+'">'+b[1]+"</button>";}).join("")+"</div></div>":"";
+  return pageHead(TL("Pesquisar","Search"),TL("Procura questões pelo número ou por palavras. Abre uma para veres a resposta, o porquê de cada opção e as notas da turma.","Find questions by number or keywords. Open one to see the answer, why each option is right or wrong and the class notes."))+
+    '<div class="stack"><section class="panel srbar"><label class="field" for="srQ"><span>'+TL("Número ou palavras","Number or keywords")+'</span><input id="srQ" type="search" value="'+esc(s.q)+'" placeholder="'+TL("ex.: 210 ou coalesce transform map","e.g. 210 or coalesce transform map")+'" autocomplete="off" spellcheck="false"></label>'+
+    '<div class="srf"><label class="field" for="srD"><span>'+TL("Domínio","Domain")+'</span><select id="srD" data-act="srd">'+dopts+"</select></label>"+bank+'<label class="chk"><input type="checkbox" data-act="srdeep"'+(s.deep?" checked":"")+">"+TL("Procurar também nas notas e explicações","Also search notes and explanations")+"</label></div></section>"+
+    '<div id="srRes">'+srResHTML()+"</div></div>";
+}
+function srTrain(ids){if(!ids.length)return;startSession("custom",TL("Pesquisa","Search"),ids.slice(0,200));}
+
+/* ---------------- flashcards ---------------- */
+var CARDS=null, CARDS_PT=null, FC_IV=[0,0,1,3,7,16];
+function domOfSub(sub){var d=D.domains.filter(function(dm){return dm.subs.indexOf(sub)>=0;})[0];return d?d.id:0;}
+function fcAll(){
+  if(CARDS&&CARDS.length)return CARDS;
+  var o=[];if(T&&D)Object.keys(T.subs).forEach(function(sub){(T.subs[sub].s||[]).forEach(function(x,i){o.push({id:"t:"+sub+":"+i,d:domOfSub(sub),s:sub,f:x[0],b:x[1]});});});
+  return o;
+}
+function fcById(id){var L=fcAll();for(var i=0;i<L.length;i++)if(L[i].id===id)return L[i];return null;}
+function fcState(){return ui.fc||(ui.fc={d:"",s:"",rev:false,q:[],i:0,flip:false,ok:0,no:0,on:false,done:false});}
+function fcRec(id){return (S.fc||{})[id];}
+function fcPool(){var f=fcState();return fcAll().filter(function(c){return (!f.d||String(c.d)===f.d)&&(!f.s||c.s===f.s);});}
+function fcCounts(L){var n=0,due=0,m=0,e=Date.now();L.forEach(function(c){var r=fcRec(c.id);if(!r||!r.n)n++;else{if(r.due<=e)due++;if(r.b>=4)m++;}});return {n:n,due:due,m:m,t:L.length};}
+function fcStart(){
+  var f=fcState(),L=fcPool(),e=Date.now();
+  var due=L.filter(function(c){var r=fcRec(c.id);return r&&r.n&&r.due<=e;}),fresh=L.filter(function(c){var r=fcRec(c.id);return !r||!r.n;}),rest=L.filter(function(c){var r=fcRec(c.id);return r&&r.n&&r.due>e;});
+  var q=shuffle(due).concat(shuffle(fresh)).slice(0,20);
+  if(q.length<20)q=q.concat(shuffle(rest.sort(function(a,b){return fcRec(a.id).due-fcRec(b.id).due;}).slice(0,40)).slice(0,20-q.length));
+  f.q=q.map(function(c){return c.id;});f.i=0;f.flip=false;f.ok=0;f.no=0;f.on=!!q.length;f.done=false;render();window.scrollTo(0,0);
+}
+function fcAnswer(ok){
+  var f=fcState(),id=f.q[f.i];if(!id||!f.flip)return;
+  S.fc=S.fc||{};var r=S.fc[id]||(S.fc[id]={b:0,n:0,k:0});
+  r.n++;if(ok){r.k++;r.b=Math.min(5,(r.b||0)+1);r.due=sod(Date.now())+FC_IV[r.b]*DAY;f.ok++;}else{r.b=1;r.due=Date.now();f.no++;if(f.q.length<60)f.q.push(id);}
+  r.t=Date.now();markDirty("c");
+  f.i++;f.flip=false;if(f.i>=f.q.length){f.on=false;f.done=true;}
+  render();
+}
+function vFlashcards(){
+  var f=fcState(),all=fcAll(),head=pageHead("Flashcards",TL("Termos e conceitos do exame, com definições curtas. Diz se sabias: os que falhas voltam no fim da sessão e mais cedo nas próximas.","Exam terms and concepts with short definitions. Say whether you knew it: the ones you miss come back at the end of the session and sooner next time."));
+  if(!all.length)return head+'<div class="empty"><b>'+TL("Ainda não há cartões para esta certificação.","There are no cards for this certification yet.")+"</b></div>";
+  if(f.on){
+    var c=fcById(f.q[f.i]);if(!c){f.on=false;return vFlashcards();}
+    var front=f.rev?c.b:c.f,back=f.rev?c.f:c.b,tot=f.q.length;
+    return '<div class="read"><div class="sessbar"><b>Flashcards</b><span class="num">'+(f.i+1)+"/"+tot+'</span><span class="t"><i style="width:'+pct(f.i,tot)+'%"></i></span><button class="link" data-act="fcstop">'+TL("Terminar","Finish")+"</button></div>"+
+      '<button class="fcard'+(f.flip?" flip":"")+'" data-act="fcflip" aria-live="polite"><span class="fct">D'+c.d+" · "+esc(c.s)+'</span><span class="fcf">'+esc(front)+"</span>"+(f.flip?'<span class="fcb">'+esc(back)+"</span>":'<span class="fch">'+TL("Pensa na resposta e clica para ver","Think of the answer and click to see it")+"</span>")+"</button>"+
+      (f.flip?'<div class="fcbtns"><button class="btn" data-act="fcno">'+TL("Não sabia","Didn’t know")+'<kbd>1</kbd></button><button class="btn primary" data-act="fcok">'+TL("Sabia","Knew it")+"<kbd>2</kbd></button></div>"
+        :'<div class="fcbtns"><button class="btn primary" data-act="fcflip">'+TL("Ver resposta","Show answer")+"<kbd>"+TL("Espaço","Space")+"</kbd></button></div>")+"</div>";
+  }
+  var L=fcPool(),n=fcCounts(L);
+  var dopts='<option value="">'+TL("Todos os domínios","All domains")+"</option>"+D.domains.map(function(d){return '<option value="'+d.id+'"'+(f.d===String(d.id)?" selected":"")+">D"+d.id+" · "+esc(d.name)+"</option>";}).join("");
+  var subs={};all.forEach(function(c){if(!f.d||String(c.d)===f.d)subs[c.s]=(subs[c.s]||0)+1;});
+  var sopts='<option value="">'+TL("Todos os temas","All topics")+"</option>"+Object.keys(subs).sort().map(function(x){return '<option value="'+esc(x)+'"'+(f.s===x?" selected":"")+">"+esc(x)+" ("+subs[x]+")</option>";}).join("");
+  var res=f.done?'<div class="verdict '+(f.no?"wa":"ok")+'" role="status"><b>'+TL("Sessão terminada.","Session finished.")+"</b> "+f.ok+TL(" sabias"," known")+(f.no?" · "+f.no+TL(" a rever"," to review"):"")+".</div>":"";
+  var list=L.slice().sort(function(a,b){return a.d-b.d||a.s.localeCompare(b.s)||a.f.localeCompare(b.f);}).map(function(c){var r=fcRec(c.id),b=r&&r.n?r.b:0;return "<dt>"+esc(c.f)+'<span class="boxes">'+[1,2,3,4,5].map(function(i){return '<i class="'+(i<=b?"on":"")+'"></i>';}).join("")+"</span></dt><dd>"+esc(c.b)+"</dd>";}).join("");
+  return head+'<div class="stack">'+res+'<section class="panel"><div class="grid2 fcset"><div><label class="field" for="fcD"><span>'+TL("Domínio","Domain")+'</span><select id="fcD" data-act="fcd">'+dopts+'</select></label><label class="field" for="fcS"><span>'+TL("Tema","Topic")+'</span><select id="fcS" data-act="fcs">'+sopts+"</select></label>"+
+    '<div class="field"><span>'+TL("Mostrar primeiro","Show first")+'</span><div class="seg" role="group"><button data-act="fcrev" data-v="0" aria-pressed="'+!f.rev+'">'+TL("O termo","The term")+'</button><button data-act="fcrev" data-v="1" aria-pressed="'+f.rev+'">'+TL("A definição","The definition")+"</button></div></div></div>"+
+    '<div class="fcsum"><div class="kn"><b class="num">'+n.t+"</b><span>"+TL("cartões","cards")+'</span></div><div class="kn"><b class="num">'+n.n+"</b><span>"+TL("novos","new")+'</span></div><div class="kn"><b class="num">'+n.due+"</b><span>"+TL("para rever hoje","to review today")+'</span></div><div class="kn"><b class="num">'+n.m+"</b><span>"+TL("dominados (caixa 4–5)","mastered (box 4–5)")+'</span></div><button class="btn primary big" data-act="fcgo"'+(n.t?"":" disabled")+">"+TL("Começar · ","Start · ")+Math.min(20,n.t)+TL(" cartões"," cards")+"</button></div></div></section>"+
+    '<section class="panel"><details class="more"><summary>'+TL("Ver todos os cartões deste filtro (","See every card in this filter (")+L.length+')</summary><dl class="fcl">'+list+"</dl></details></section></div>";
+}
+
+/* ---------------- painel da turma (só administradores) ---------------- */
+var TU={data:null,err:null,loading:false,sel:""};
+function tuOn(){var B=window.CSA_BACKEND;return !!(B&&B.adminData&&B.isAdmin());}
+function tuLoad(){
+  var B=window.CSA_BACKEND;if(!tuOn()||TU.loading)return;TU.loading=true;
+  B.adminData().then(function(d){TU.data=d;TU.err=null;}).catch(function(e){TU.err=e||1;TU.data={docs:[],lb:[]};}).then(function(){TU.loading=false;if(view==="turma")render();});
+}
+function tuUsers(){
+  var d=TU.data||{docs:[],lb:[]},by={},names={};
+  (d.lb||[]).forEach(function(r){names[r.user_id]=r;});
+  (d.docs||[]).forEach(function(r){var u=by[r.user_id]||(by[r.user_id]={id:r.user_id,p:{},days:{},exams:[],ex:"",t:0});var k=String(r.doc).split(":")[1],x=r.data||{};
+    if(k==="progress"){u.p=x.p||{};u.ex=x.ex||"";u.t=x.t||0;}else if(k==="days")u.days=x.d||{};else if(k==="exams")u.exams=x.list||[];});
+  return Object.keys(by).map(function(id){var u=by[id],lb=names[id];u.name=lb?lb.display_name:TL("Sem nome · ","No name · ")+id.slice(0,6);u.hidden=lb?!!lb.hidden:false;u.st=tuStats(u);return u;})
+    .filter(function(u){return u.st.ans>0||u.st.seen>0;}).sort(function(a,b){return (b.st.rd-a.st.rd)||(b.st.last-a.st.last);});
+}
+function tuStats(u){
+  var dom={},sub={},seen=0,ok=0,ans=0,last=0,act14=0,min7=0,t=Date.now(),act={};
+  D.domains.forEach(function(d){dom[d.id]={t:0,seen:0,c:0};});
+  pool(false).forEach(function(q){var r=u.p[q.id],o=dom[q.d];if(!o)return;o.t++;if(r&&r.n){o.seen++;seen++;if(r.l){o.c++;ok++;}var x=sub[q.sub]||(sub[q.sub]={seen:0,w:0,d:q.d});x.seen++;if(!r.l)x.w++;}});
+  Object.keys(u.days).forEach(function(k){var x=u.days[k];ans+=x.q||0;if(!x.q)return;var ts=+new Date(k+"T12:00:00");if(ts>last)last=ts;if(t-ts<=14*DAY){act14++;act[k]=x.q;}if(t-ts<=7*DAY)min7+=x.min||0;});
+  var rd=0;D.domains.forEach(function(d){var o=dom[d.id];rd+=d.w*(o.t?o.c/o.t:0);});
+  var ex=u.exams.filter(function(e){return (e.bank||"d")==="d"&&exStats(e).complete;}),last3=ex.slice(-3);
+  return {dom:dom,sub:sub,seen:seen,ok:ok,ans:ans,last:last,act14:act14,act:act,min7:Math.round(min7),rd:Math.round(rd),cov:pct(seen,pool(false).length),acc:pct(ok,seen),
+    exN:ex.length,exAvg:last3.length?Math.round(last3.reduce(function(a,e){return a+examPct(e);},0)/last3.length):null,exLast:ex.length?ex[ex.length-1]:null};
+}
+function tuBar(v,txt){v=Math.max(0,Math.min(100,v||0));return '<span class="tubar"><i style="width:'+v+'%"></i></span><span class="num">'+txt+"</span>";}
+function tuWeak(subs,min){return Object.keys(subs).map(function(k){var x=subs[k];return {k:k,d:x.d,n:x.seen,e:x.seen?x.w/x.seen:0};}).filter(function(x){return x.n>=min;}).sort(function(a,b){return b.e-a.e||b.n-a.n;});}
+function tuDays14(sum){var o=[],t=Date.now();for(var i=13;i>=0;i--){var k=dkey(t-i*DAY);o.push([k,sum[k]||0]);}var mx=Math.max.apply(null,o.map(function(x){return x[1];}).concat([1]));
+  return '<div class="tud">'+o.map(function(x){return '<span title="'+esc(x[0])+": "+x[1]+'"><i style="height:'+Math.round(100*x[1]/mx)+'%"></i></span>';}).join("")+"</div>";}
+function tuPerson(u){
+  var s=u.st,w=tuWeak(s.sub,3).slice(0,6);
+  var doms=D.domains.map(function(d){var o=s.dom[d.id];return '<div class="turow"><span>D'+d.id+" · "+esc(d.name)+"</span>"+tuBar(pct(o.c,o.seen),pct(o.c,o.seen)+"% · "+o.seen+"/"+o.t)+"</div>";}).join("");
+  var exs=u.exams.slice(-5).reverse().map(function(e){var x=exStats(e);return "<li>"+dmy(e.at)+" · <b>"+(x.nA?pct(x.okA,e.n):0)+"%</b> "+x.okA+"/"+e.n+(x.complete?"":TL(" · interrompido"," · interrupted"))+((e.bank||"d")!=="d"?" · "+esc(e.bank==="x"?"ExamBase":e.bank==="r"?TL("revisão","review"):TL("ambos","both")):"")+"</li>";}).join("");
+  return '<section class="panel"><div class="phead"><p class="lbl">'+esc(u.name)+(u.hidden?TL(" · escondido do ranking"," · hidden from the ranking"):"")+'</p><span class="small muted">'+(s.last?TL("Última atividade: ","Last activity: ")+dmy(s.last):TL("Sem atividade registada","No activity recorded"))+(u.ex?TL(" · exame marcado para "," · exam set for ")+esc(u.ex):"")+"</span></div>"+
+    '<div class="tuk">'+[[s.rd+"%",TL("prontidão","readiness")],[s.cov+"%",TL("do banco visto","of the bank seen")],[s.acc+"%",TL("certas (última tentativa)","right (last attempt)")],[s.ans,TL("respostas","answers")],[s.act14,TL("dias ativos em 14","active days of 14")],[s.min7+" min",TL("estudo nos últimos 7 dias","study in the last 7 days")],[s.exAvg==null?"—":s.exAvg+"%",TL("média dos últimos 3 simulados","last 3 practice exams")]].map(function(k){return '<div><b class="num">'+k[0]+"</b><span>"+k[1]+"</span></div>";}).join("")+"</div>"+
+    '<div class="grid2"><div><p class="lbl">'+TL("Acerto por domínio","Accuracy by domain")+"</p>"+doms+'</div><div><p class="lbl">'+TL("Temas mais fracos","Weakest topics")+"</p>"+(w.length?'<ul class="tuw">'+w.map(function(x){return "<li><span>"+esc(x.k)+'</span><span class="num">'+Math.round(x.e*100)+TL("% erradas · ","% wrong · ")+x.n+"</span></li>";}).join("")+"</ul>":'<p class="small muted">'+TL("Ainda poucas respostas por tema.","Too few answers per topic yet.")+"</p>")+
+    '<p class="lbl" style="margin-top:18px">'+TL("Atividade (14 dias)","Activity (14 days)")+"</p>"+tuDays14(s.act)+(exs?'<p class="lbl" style="margin-top:18px">'+TL("Últimos simulados","Latest practice exams")+'</p><ul class="tue">'+exs+"</ul>":"")+"</div></div></section>";
+}
+function vTurma(){
+  var head=pageHead(TL("Turma","Class"),TL("Estatísticas de toda a turma e de cada aluno no ","Stats for the whole class and each student in the ")+CC+TL(". Só os administradores veem esta página.",". Only admins see this page."));
+  if(!tuOn())return head+'<div class="empty"><b>'+TL("Só para administradores","Admins only")+"</b>"+TL("Esta página mostra as estatísticas da turma.","This page shows the class stats.")+"</div>";
+  if(!TU.data){tuLoad();return head+'<div class="empty"><b>'+TL("A carregar as estatísticas…","Loading the stats…")+"</b></div>";}
+  if(TU.err)return head+'<div class="empty"><b>'+TL("Não consegui ler o progresso da turma","Couldn’t read the class progress")+"</b>"+TL("Corre o ficheiro supabase/turma.sql no Supabase (dá aos administradores leitura do progresso).","Run supabase/turma.sql in Supabase (it lets admins read the progress).")+"</div>";
+  var U=tuUsers();
+  if(!U.length)return head+'<div class="empty"><b>'+TL("Ainda ninguém estudou esta certificação","No one has studied this certification yet")+"</b></div>";
+  var t=Date.now(),act7=U.filter(function(u){return u.st.last&&t-u.st.last<=7*DAY;}).length,ans=0,rd=0,cov=0,exN=0,exS=0,exC=0,sum={},subs={},qs={},dom={};
+  D.domains.forEach(function(d){dom[d.id]={seen:0,c:0};});
+  U.forEach(function(u){var s=u.st;ans+=s.ans;rd+=s.rd;cov+=s.cov;exN+=s.exN;if(s.exAvg!=null){exS+=s.exAvg;exC++;}
+    for(var k in s.act)sum[k]=(sum[k]||0)+s.act[k];
+    for(var x in s.sub){var o=subs[x]||(subs[x]={seen:0,w:0,d:s.sub[x].d});o.seen+=s.sub[x].seen;o.w+=s.sub[x].w;}
+    D.domains.forEach(function(d){dom[d.id].seen+=s.dom[d.id].seen;dom[d.id].c+=s.dom[d.id].c;});
+    for(var id in u.p){var r=u.p[id],q=Q[id];if(!q||!r.n||isX(q)||!q.scorable||q.dep)continue;var z=qs[id]||(qs[id]={n:0,w:0});z.n++;if(!r.l)z.w++;}});
+  var n=U.length,weak=tuWeak(subs,5).slice(0,8),hard=Object.keys(qs).map(function(id){return {q:Q[id],n:qs[id].n,e:qs[id].w/qs[id].n};}).filter(function(x){return x.n>=Math.min(3,n);}).sort(function(a,b){return b.e-a.e||b.n-a.n;}).slice(0,10);
+  var kpi='<section class="tuk big">'+[[n,TL("alunos com progresso","students with progress")],[act7,TL("ativos nos últimos 7 dias","active in the last 7 days")],[ans,TL("respostas no total","answers in total")],[Math.round(rd/n)+"%",TL("prontidão média","average readiness")],[Math.round(cov/n)+"%",TL("banco visto (média)","bank seen (average)")],[exN,TL("simulados completos","complete practice exams")],[exC?Math.round(exS/exC)+"%":"—",TL("média dos simulados","practice exam average")]].map(function(k){return '<div class="panel"><b class="num">'+k[0]+"</b><span>"+k[1]+"</span></div>";}).join("")+"</section>";
+  var doms='<section class="panel"><p class="lbl">'+TL("Acerto da turma por domínio","Class accuracy by domain")+"</p>"+D.domains.map(function(d){var o=dom[d.id];return '<div class="turow"><span>D'+d.id+" · "+esc(d.name)+" · "+d.w+"%</span>"+tuBar(pct(o.c,o.seen),pct(o.c,o.seen)+"%")+"</div>";}).join("")+'<p class="lbl" style="margin-top:18px">'+TL("Respostas por dia (14 dias)","Answers per day (14 days)")+"</p>"+tuDays14(sum)+"</section>";
+  var wk='<section class="panel"><p class="lbl">'+TL("Temas em que a turma mais falha","Topics the class misses most")+"</p>"+(weak.length?'<ul class="tuw">'+weak.map(function(x){return "<li><span>D"+x.d+" · "+esc(x.k)+'</span><span class="num">'+Math.round(x.e*100)+TL("% erradas · ","% wrong · ")+x.n+TL(" respostas"," answers")+"</span></li>";}).join("")+"</ul>":'<p class="small muted">'+TL("Ainda poucas respostas.","Too few answers yet.")+"</p>")+"</section>";
+  var hd='<section class="panel"><p class="lbl">'+TL("Questões mais falhadas","Most missed questions")+"</p>"+(hard.length?'<ul class="tuw">'+hard.map(function(x){return '<li><button class="link" data-act="srgo" data-v="'+x.q.id+'">'+esc(x.q.label||x.q.id)+"</button> <span class=\"tuq\">"+esc(x.q.stem.slice(0,90))+(x.q.stem.length>90?"…":"")+'</span><span class="num">'+Math.round(x.e*100)+"% · "+x.n+"</span></li>";}).join("")+"</ul>":'<p class="small muted">'+TL("Ainda poucas respostas.","Too few answers yet.")+"</p>")+"</section>";
+  var rows=U.map(function(u){var s=u.st;return '<tr class="'+(TU.sel===u.id?"me":"")+'"><td><button class="link" data-act="tusel" data-v="'+u.id+'">'+esc(u.name)+"</button>"+(u.hidden?' <span class="tag">'+TL("escondido","hidden")+"</span>":"")+'</td><td class="r num">'+s.rd+'%</td><td class="r num">'+s.cov+'%</td><td class="r num">'+s.acc+'%</td><td class="r num">'+s.ans+'</td><td class="r num">'+(s.exAvg==null?"—":s.exAvg+"%")+'</td><td class="r">'+(s.last?dmy(s.last):"—")+"</td></tr>";}).join("");
+  var tbl='<section class="panel"><p class="lbl">'+TL("Alunos","Students")+'</p><div class="tbl"><table class="lbt"><thead><tr><th>'+TL("Nome","Name")+'</th><th class="r">'+TL("Prontidão","Readiness")+'</th><th class="r">'+TL("Visto","Seen")+'</th><th class="r">'+TL("Certas","Right")+'</th><th class="r">'+TL("Respostas","Answers")+'</th><th class="r">'+TL("Simulados","Exams")+'</th><th class="r">'+TL("Último dia","Last day")+"</th></tr></thead><tbody>"+rows+'</tbody></table></div><p class="small faint" style="margin:10px 0 0">'+TL("Clica num nome para ver o detalhe. Certas = acertadas na última tentativa, sobre as vistas. Só conta o banco Deloitte.","Click a name to see the details. Right = correct on the last attempt, over those seen. Only the Deloitte bank counts.")+"</p></section>";
+  var sel=U.filter(function(u){return u.id===TU.sel;})[0];
+  return head+'<div class="stack">'+kpi+'<div class="grid2">'+doms+wk+"</div>"+hd+tbl+(sel?tuPerson(sel):"")+"</div>";
+}
+
 /* ---------------- eventos ---------------- */
 document.addEventListener("click",function(ev){
   if(ev.target.closest('.tabs a[data-tab="labs"]')&&ui.lab){ui.lab=null;if(view==="labs")render();}
@@ -1880,6 +2126,25 @@ document.addEventListener("click",function(ev){
     case "lbleavego":lbSetHidden(true);break;
     case "lbshow":lbSetHidden(false);break;
     case "lbprof":lbOpenProfile(v);break;
+    case "cmpost":cmPost(+v);break;
+    case "cmedit":CM.edit=+v;CM.del=null;cmPaint();var te=$("cmE"+v);if(te)te.focus();break;
+    case "cmcancel":CM.edit=null;cmPaint();break;
+    case "cmsave":cmSave(+v);break;
+    case "cmdel":cmDel(+v);break;
+    case "sropen":var sr=srState();sr.open=sr.open===+v?null:+v;srUpd();break;
+    case "srshow":var sr2=srState();sr2.show[v]=!sr2.show[v];srUpd();break;
+    case "srbank":srState().b=v;srState().more=0;render();break;
+    case "srmore":srState().more+=40;srUpd();break;
+    case "srtrain":srTrain([+v]);break;
+    case "srtrainall":srTrain(srFind().map(function(q){return q.id;}));break;
+    case "srgo":var sr3=srState(),qg=Q[+v];if(qg){sr3.q=String(qNum(qg));sr3.d="";sr3.b="all";sr3.open=qg.id;sr3.show={};sr3.show[qg.id]=true;}location.hash="#pesquisa";break;
+    case "fcgo":fcStart();break;
+    case "fcflip":var ff=fcState();if(ff.on){ff.flip=!ff.flip;render();}break;
+    case "fcok":fcAnswer(true);break;
+    case "fcno":fcAnswer(false);break;
+    case "fcstop":var fs=fcState();fs.on=false;fs.done=fs.i>0;render();break;
+    case "fcrev":fcState().rev=v==="1";render();break;
+    case "tusel":TU.sel=TU.sel===v?"":v;render();if(TU.sel){var tp=document.querySelector(".tuk:not(.big)");if(tp)tp.scrollIntoView({behavior:"smooth",block:"center"});}break;
     case "rktab":(ui.rk||(ui.rk={tab:"bad",d:""})).tab=v;render();break;
     case "rktrain":var rl=Array.prototype.map.call(document.querySelectorAll("details.rk .qid"),function(x){return x.textContent;});var rids=pool(false).filter(function(q){return rl.indexOf(q.label||("Question "+q.id))>=0;}).map(function(q){return q.id;});startSession("rank",TL("Ranking: mais erradas","Ranking: most missed"),shuffle(rids));break;
     case "mkfmt":mkState().fmt=v;render();break;
@@ -1922,7 +2187,7 @@ document.addEventListener("click",function(ev){
     case "trainsub":startSession("dom",v,shuffle(pool().filter(function(q){return q.sub===v;}).map(function(q){return q.id;})).slice(0,ui.size>=999?99999:ui.size));break;
     case "reset":ui.armed="reset";render();break;
     case "resetno":ui.armed=null;render();break;
-    case "resetgo":var keep={cfg:S.cfg,pomo:S.pomo};S=blank();S.cfg=keep.cfg;S.pomo=keep.pomo;ui.armed=null;try{localStorage.removeItem(OLDKEY);localStorage.removeItem(EXKEY);}catch(e){}markDirty("p");markDirty("d");markDirty("e");if(sync.db)logMonths().forEach(function(m){ref("log-"+m).set({l:[]}).catch(function(){});});render();toast(TL("Progresso apagado.","Progress deleted."));break;
+    case "resetgo":var keep={cfg:S.cfg,pomo:S.pomo};S=blank();S.cfg=keep.cfg;S.pomo=keep.pomo;ui.armed=null;try{localStorage.removeItem(OLDKEY);localStorage.removeItem(EXKEY);}catch(e){}markDirty("p");markDirty("d");markDirty("e");markDirty("c");if(sync.db)logMonths().forEach(function(m){ref("log-"+m).set({l:[]}).catch(function(){});});render();toast(TL("Progresso apagado.","Progress deleted."));break;
   }
 });
 document.addEventListener("change",function(ev){
@@ -1934,11 +2199,18 @@ document.addEventListener("change",function(ev){
   else if(a==="rkd"){(ui.rk||(ui.rk={tab:"bad",d:""})).d=el.value;render();}
   else if(a==="examdate"){S.cfg.examDate=el.value||"";S.cfg.exT=Date.now();ui.smartCache=null;markDirty("p");render();}
   else if(a==="dep"){S.cfg.dep=el.checked;saveLocal();render();}
+  else if(a==="srd"){var sr=srState();sr.d=el.value;sr.more=0;srUpd();}
+  else if(a==="srdeep"){var sr2=srState();sr2.deep=el.checked;sr2.more=0;srUpd();}
+  else if(a==="fcd"){var f=fcState();f.d=el.value;f.s="";f.done=false;render();}
+  else if(a==="fcs"){var f2=fcState();f2.s=el.value;f2.done=false;render();}
 });
+document.addEventListener("input",function(ev){var el=ev.target;if(el.id!=="srQ")return;var s=srState();s.q=el.value;s.open=null;s.more=0;clearTimeout(ui.srT);ui.srT=setTimeout(srUpd,120);});
 document.addEventListener("keydown",function(e){
   if(e.key==="Escape"&&!$("pop").hidden){togglePop(false);return;}
   if(e.key==="Enter"&&e.target.id==="lbName"){e.preventDefault();lbSaveName();return;}
+  if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)&&e.target.id&&e.target.id.indexOf("cmT")===0){e.preventDefault();cmPost(+e.target.id.slice(3));return;}
   if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(view==="flashcards"&&fcState().on){var fk=e.key.toLowerCase();if(fk===" "||fk==="enter"){if(!fcState().flip){fcState().flip=true;render();}e.preventDefault();return;}if(fcState().flip&&fk==="1"){fcAnswer(false);e.preventDefault();return;}if(fcState().flip&&fk==="2"){fcAnswer(true);e.preventDefault();return;}}
   var k=e.key.toLowerCase();
   if(view==="treino"&&S.sess&&ui.peek!=null){
     if(k==="arrowleft"){prevQ();e.preventDefault();}
@@ -1956,11 +2228,14 @@ document.addEventListener("keydown",function(e){
     if(/^[1-9]$/.test(k))examToggle(optAt(exQ(),+k-1)); else if(k==="arrowright")examGo(1); else if(k==="arrowleft")examGo(-1); else if(k==="m")examMark();
   }
 });
-function route(){var t=(location.hash||"#hoje").slice(1);view=["hoje","treino","montar","simulado","progresso","ranking","global","plano","exame","labs","conta","sobre","novidades"].indexOf(t)>=0?t:"hoje";if(view==="global")ui.lbRows=null;render();}
+function route(){var t=(location.hash||"#hoje").slice(1);view=["hoje","treino","montar","simulado","progresso","ranking","global","plano","exame","labs","conta","sobre","novidades","pesquisa","flashcards","turma"].indexOf(t)>=0?t:"hoje";if(view==="global")ui.lbRows=null;if(view==="turma")TU.data=null;render();}
 document.addEventListener("input",function(ev){var el=ev.target;if(el.dataset.act==="mkn"){var mk=mkState(),rv=mk.tab==="r";if(rv)mk.rn=+el.value;else mk.n=+el.value;var o=$("mkNo");if(o)o.textContent=el.value;var sm=$("mkSum");if(sm)sm.innerHTML=mkSummary();
     document.querySelectorAll("#mkSz button").forEach(function(b){b.setAttribute("aria-pressed",b.dataset.v===el.value||(+b.dataset.v>+el.max&&el.value===el.max)?"true":"false");});
     var rw=$("mkRows");if(rw&&rv){var c=revCalc();rw.innerHTML=revRows(c,revPick(c,mk.rn));}}});
-document.addEventListener("toggle",function(ev){var t=ev.target;if(t.classList&&t.classList.contains("topic")){try{localStorage.setItem("csa2-topic",t.open?"1":"0");}catch(e){}}},true);
+document.addEventListener("toggle",function(ev){var t=ev.target;if(!t.classList)return;
+  if(t.classList.contains("topic")){try{localStorage.setItem("csa2-topic",t.open?"1":"0");}catch(e){}}
+  else if(t.classList.contains("why")){try{localStorage.setItem("csa2-why",t.open?"1":"0");}catch(e){}}
+  else if(t.classList.contains("cm")){var id=+t.dataset.cmq;CM.open[id]=t.open;if(t.open)cmLoad(true);}},true);
 function donutTip(ev){
   var seg=ev.target.closest&&ev.target.closest(".donut [data-seg]");
   document.querySelectorAll(".donut.hl").forEach(function(d){if(!seg||d!==seg.closest(".donut")){d.classList.remove("hl");d.querySelectorAll(".on").forEach(function(e){e.classList.remove("on");});var t=d.querySelector(".dtip");if(t)t.hidden=true;}});
@@ -2011,6 +2286,7 @@ fetch("data.json").then(function(r){if(!r.ok)throw new Error(r.status);return r.
 }).catch(function(){
   $("view").innerHTML=TL('<div class="vh"><h1>Treino '+CC+'</h1></div><div class="empty"><b>Não consegui carregar as questões</b>O ficheiro de dados não respondeu. Recarrega a página.</div>','<div class="vh"><h1>'+CC+' Trainer</h1></div><div class="empty"><b>Couldn’t load the questions</b>The data file didn’t respond. Reload the page.</div>');
 });
+fetch("cards.json").then(function(r){return r.ok?r.json():null;}).then(function(x){if(x&&x.cards){CARDS_PT=x.cards;CARDS=x.cards;applyContent();if(D&&view==="flashcards")render();}}).catch(function(){});
 fetch("labs.json").then(function(r){if(!r.ok)throw new Error(r.status);return r.json();}).then(function(x){
   LABS_PT={}; x.labs.forEach(function(lb){LABS_PT[lb.id]=lb;}); LABS=LABS_PT; LMAP=x.map; applyContent(); if(D)render();
 }).catch(function(){});
