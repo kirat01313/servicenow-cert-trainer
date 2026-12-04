@@ -671,8 +671,8 @@ function explainHTML(q,chosen){
     TL('<div><p class="lbl">Resposta no banco de questões</p><div class="verb">','<div><p class="lbl">Answer in the question bank</p><div class="verb">')+esc(dtext(q,q.back))+"</div></div>"+
     (q.note?TL('<div><p class="lbl">Nota no banco de questões</p><div class="verb">','<div><p class="lbl">Note in the question bank</p><div class="verb">')+esc(q.note.replace(/^\*+\s*/,""))+"</div></div>":"")+
     (key?TL('<details class="more"><summary>No livro SNAF','<details class="more"><summary>In the SNAF book')+(pages.length?TL(" (pág. "," (p. ")+pages.join(", ")+")":"")+"</summary>"+(q.weak?TL('<p class="weak">O guia não trata este tema de forma direta. As frases abaixo são as mais próximas que encontrei.</p>','<p class="weak">The guide doesn’t cover this topic directly. The sentences below are the closest I found.</p>'):"")+key+"</details>":"")+
-    TL('<details class="more"><summary>Excertos completos do guia (','<details class="more"><summary>Full excerpts from the guide (')+q.refs.length+")</summary>"+refs+"</details>"+
-    TL('<details class="more"><summary>Linha original do Excel</summary><pre class="raw">','<details class="more"><summary>Original Excel row</summary><pre class="raw">')+esc(raw)+"</pre></details>"+
+    (q.refs.length?TL('<details class="more"><summary>Excertos completos do guia (','<details class="more"><summary>Full excerpts from the guide (')+q.refs.length+")</summary>"+refs+"</details>":"")+
+    '<details class="more"><summary>'+(CERT==="csa"?TL("Linha original do Excel","Original Excel row"):TL("Texto original do banco","Original bank text"))+'</summary><pre class="raw">'+esc(raw)+"</pre></details>"+
     commentsHTML(q)+
   "</div>";
 }
@@ -797,7 +797,7 @@ function vLabs(){
   }
   var nd=list.filter(function(L){return LS.done[L.id];}).length, by={};
   list.forEach(function(L){var d=labDomain(L);(by[d]=by[d]||[]).push(L);});
-  return '<div class="vh"><h1>Labs</h1><p>'+nd+TL(" de "," of ")+list.length+TL(' feitos na PDI</p></div><p style="color:var(--ink-2);max-width:66ch;margin:0 0 8px">Cada lab mostra como chegar ao tema de uma questão numa instância real: o caminho no menu, os passos (com base na documentação oficial)'+(CERT==="csa"?", o que deves ver e uma ilustração do ecrã":" e o que deves ver")+'. Também aparecem dentro de cada questão, depois de responderes.</p><div class="labl">',' done in the PDI</p></div><p style="color:var(--ink-2);max-width:66ch;margin:0 0 8px">Each lab shows how to reach a question’s topic in a real instance: the menu path, the steps (based on the official documentation)'+(CERT==="csa"?", what you should see and an illustration of the screen":" and what you should see")+'. They also appear inside each question, after you answer.</p><div class="labl">')+
+  return '<div class="vh"><h1>Labs</h1><p>'+nd+TL(" de "," of ")+list.length+TL(' feitos na PDI</p></div><p style="color:var(--ink-2);max-width:66ch;margin:0 0 8px">Cada lab mostra como chegar ao tema de uma questão numa instância real: o caminho no menu, os passos (com base na documentação oficial), o que deves ver e uma ilustração do ecrã. Também aparecem dentro de cada questão, depois de responderes.</p><div class="labl">',' done in the PDI</p></div><p style="color:var(--ink-2);max-width:66ch;margin:0 0 8px">Each lab shows how to reach a question’s topic in a real instance: the menu path, the steps (based on the official documentation), what you should see and an illustration of the screen. They also appear inside each question, after you answer.</p><div class="labl">')+
     D.domains.filter(function(d){return by[d.id];}).map(function(d){return TL("<h2>Domínio ","<h2>Domain ")+d.id+" · "+esc(d.name)+"</h2>"+by[d.id].map(function(L){
       return '<a href="#labs" data-act="labopen" data-v="'+L.id+'"><span class="ck'+(LS.done[L.id]?" on":"")+'">'+(LS.done[L.id]?"✓":"")+"</span><b>"+esc(L.t)+"</b><small>"+L.qs.length+TL(" questões"," questions")+(LS.shots[L.id]?" · 📷":"")+"</small></a>";}).join("");}).join("")+"</div>";
 }
@@ -1497,14 +1497,14 @@ function vGlobal(){
 /* ---------------- conta, privacidade e notas de atualização (versão online) ---------------- */
 var NEWS=[
   {d:"2026-12-04",k:"2026-12-04.2",t:["Porquê cada opção, notas da turma, pesquisa e flashcards","Why each option, class notes, search and flashcards"],pt:[
-    "Porquê cada opção: depois de responderes, cada opção tem uma explicação curta, com base na documentação oficial, a dizer porque está certa ou errada. Aparece a seguir à nota «Porquê»; se a fechares, a app lembra-se.",
+    "Porquê cada opção: depois de responderes, cada opção tem uma explicação curta, com base na documentação oficial, a dizer porque está certa ou errada. Aparece a seguir à nota «Porquê»; se a fechares, a app lembra-se. Já está em todas as questões do CAD; as do CSA chegam a seguir.",
     "Notas da turma: em cada questão há um separador para deixares uma dica, uma dúvida ou o que achas da resposta. Todos os colegas com acesso à mesma certificação veem as notas, com o nome do ranking. Podes editar e apagar as tuas. É o sítio para discutirmos as questões em conflito.",
     "Pesquisar: menu novo para encontrar questões pelo número (ex.: 210) ou por palavras (ex.: coalesce). Abres a questão, vês a resposta, as explicações e as notas da turma, e podes treinar as que encontraste.",
     "Flashcards: menu novo com cartões de termos e conceitos de cada domínio. Viras o cartão, dizes se sabias, e os que falhas voltam no fim da sessão e mais cedo nas próximas.",
     "Labs do CAD com ilustrações esquemáticas, como os do CSA.",
     "Turma (só para administradores): estatísticas de toda a turma e de cada aluno. A página «Privacidade e sobre a app» foi atualizada: os administradores passam a ver as estatísticas de estudo de cada aluno."],
     en:[
-    "Why each option: after you answer, every option has a short explanation, based on the official documentation, of why it’s right or wrong. It shows after the «Why» note; if you close it, the app remembers.",
+    "Why each option: after you answer, every option has a short explanation, based on the official documentation, of why it’s right or wrong. It shows after the «Why» note; if you close it, the app remembers. Every CAD question already has it; the CSA ones are coming next.",
     "Class notes: every question has a section where you can leave a tip, a question or what you think of the answer. Every classmate with access to the same certification sees the notes, with your ranking name. You can edit and delete yours. It’s the place to discuss the questions in conflict.",
     "Search: a new menu to find questions by number (e.g. 210) or keywords (e.g. coalesce). Open a question to see the answer, the explanations and the class notes, and practise the ones you found.",
     "Flashcards: a new menu with cards for the terms and concepts of each domain. Flip the card, say whether you knew it, and the ones you miss come back at the end of the session and sooner next time.",
